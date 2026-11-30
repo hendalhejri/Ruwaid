@@ -250,11 +250,10 @@ try await Task.sleep(for: Config.Polling.tripRefreshInterval)
 manager.distanceFilter = Config.BusMode.distanceFilterMeters
 speedKmh: max(location.speed, 0) * Config.Units.kmhPerMeterPerSecond
 ```
-وأكواد الحساسات صارت enum بدل نصوص:
+وأنواع الأحداث اللي يكتبها ESP32 صارت enum بدل نصوص (نفس القيم حرفيًا في Firebase):
 ```swift
-enum SensorAlertCode: String {
-    case seatNotConfirmed = "seat_not_confirmed"
-    case seatOccupiedAfterTrip = "seat_occupied_after_trip"
+enum TripEventType: String, Codable, CaseIterable {
+    case boarded, droppedAtSchool, droppedAtHome, childLeftOnBus, busApproaching
 }
 ```
 
