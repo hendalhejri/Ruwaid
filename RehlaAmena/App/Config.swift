@@ -59,6 +59,27 @@ enum Config {
         static let speedRoundingFactor: Double = 10        // نقرّب السرعة لخانة عشرية وحدة
     }
 
+    // نقاط التفتيش والمهل
+    enum Checkpoints {
+        static let recentFetchLimit = 300                  // آخر ٣٠٠ مرور (يكفي يوم كامل لعدة حافلات)
+        static let directionWindow: TimeInterval = 4       // الهوائي الثاني لازم يقرأ خلال ٤ ثواني
+        #if DEBUG
+        // مهل قصيرة للعرض والتجربة
+        static let escalationTimeout: TimeInterval = 20    // بدل دقيقتين
+        static let missedEntryTimeout: TimeInterval = 30   // بدل ١٠ دقائق
+        static let missedBoardingTimeout: TimeInterval = 30
+        #else
+        static let escalationTimeout: TimeInterval = 2 * 60      // دقيقتين للسائق قبل التصعيد
+        static let missedEntryTimeout: TimeInterval = 10 * 60    // ١٠ دقائق بعد النزول بدون دخول المدرسة
+        static let missedBoardingTimeout: TimeInterval = 10 * 60 // ١٠ دقائق بعد الخروج بدون ركوب الباص
+        #endif
+    }
+
+    // حساسات المقاعد (بدون مقعد مخصص لأحد)
+    enum Seats {
+        static let occupiedThresholdKg = 10.0              // فوق ١٠ كجم على المقاعد = فيه أحد
+    }
+
     // أحداث الرحلة والتنبيهات المحلية
     enum Events {
         static let recentFetchLimit = 50                   // نقرأ آخر ٥٠ حدث فقط في كل فحص (ما نحمّل التاريخ كامل)

@@ -126,6 +126,8 @@ extension FamilyViewModel {
             return TripEvent(icon: "bus", title: "الحافلة قريبة من محطة \(name)", detail: "على بعد دقائق", time: time, kind: .info)
         case .childLeftOnBus:
             return TripEvent(icon: "exclamationmark.triangle.fill", title: "\(name) \(words.stillOnBus) داخل الحافلة", detail: "أبلغنا قائد المركبة", time: time, kind: .important)
+        case .childLeftOnBusEscalated, .anomaly, .missedSchoolEntry, .missedBusBoarding:
+            return nil                                 // تنعرض من نقاط التفتيش (مرحلة واجهة ولي الأمر)
         }
     }
 
