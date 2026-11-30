@@ -1,3 +1,4 @@
+#if DEBUG   // أداة عرض فقط — ما تنبني في نسخة المتجر (Release)
 // =====================================================================
 // EventSimulatorView — شاشة مؤقتة للعرض: أحداث + غياب + تكليف سائق بديل
 // احذفيها (ومداخلها في الإعدادات) لما تجهز حساسات ESP32 وشاشة إدارة المدرسة
@@ -169,3 +170,4 @@ private struct SimulatorStatus: View {
 #Preview {
     NavigationStack { EventSimulatorView(audience: .parent) }.previewEnvironment()
 }
+#endif

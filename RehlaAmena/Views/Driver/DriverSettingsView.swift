@@ -26,6 +26,7 @@ struct DriverSettingsView: View {
                     Label("تسجيل الخروج", systemImage: "power")
                 }
             }
+            #if DEBUG                                          // المحاكاة تظهر في نسخة التطوير فقط
             // ===== قسم مؤقت للعرض — احذفيه لما تجهز الحساسات =====
             Section("أدوات العرض (مؤقت)") {
                 NavigationLink {
@@ -34,6 +35,7 @@ struct DriverSettingsView: View {
                     Label("محاكاة الأحداث", systemImage: "bell.badge")
                 }
             }
+            #endif
         }
         .navigationTitle("الإعدادات")
     }

@@ -1,3 +1,4 @@
+#if DEBUG   // أداة عرض فقط — ما تنبني في نسخة المتجر (Release)
 import Foundation                                      // Task
 import Combine                                         // ObservableObject و @Published
 
@@ -163,3 +164,4 @@ final class EventSimulatorViewModel: ObservableObject {
         }
     }
 }
+#endif
