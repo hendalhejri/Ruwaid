@@ -6,31 +6,34 @@
 
 ---
 
-### الصورة الكاملة: من الحساس إلى التنبيه
+### الصورة الكاملة: من نقطة التفتيش إلى التنبيه
 
 ```
- ┌──────────────── الحافلة (ESP32 / Wokwi) ────────────────┐
- │  قارئ UHF (هوية الطالب من بعيد)   PIR خارجي + داخلي (الاتجاه) │
- │  HX711 + load cell (وزن المقاعد)  زر «إنهاء الرحلة»         │
- └───────────────────────────┬──────────────────────────────┘
-                             │ HTTPS REST
-                             │ POST /events {type, studentId, busId, stopId, timestamp}
-                             │ PATCH /data/students/{id} {status}
-                             ▼
- ┌───────────────── Firebase Realtime Database ─────────────────┐
- │ /events   /absences   /data/{students, parents, drivers,       │
- │                              buses, stops, schools}   /trip    │
- └──────────────┬─────────────────────────────────┬───────────────┘
-                │ كل ٣ ثواني (REST)                │ كل ٣ ثواني
-                ▼                                  ▼
- ┌──── تطبيق ولي الأمر ────┐          ┌───────── تطبيق السائق ─────────┐
- │ NotificationsViewModel   │          │ DriverSessionViewModel          │
- │  أطفال parent_01 فقط      │          │  حافلة اليوم فقط (أساسي/بديل)    │
- └───────────┬──────────────┘          └───────────────┬────────────────┘
-             └──────────────┬──────────────────────────┘
-                            ▼
-              NotificationSending (LocalNotificationService)
-                 بانر + صوت · العاجل .timeSensitive · شاشة حمراء للسائق
+ نقطة تفتيش: باب الباص (busDoor) أو بوابة المدرسة (schoolGate)
+ ┌──────────── ESP32 / Wokwi ─────────────────────────────────────────┐
+ │ هوائي UHF خارجي + داخلي → الترتيب يحدد in / out (لكل طالب لحاله)    │
+ │ حساس وزن المقاعد (مجموع، بدون تخصيص) + زر «إنهاء الرحلة»            │
+ └──────────────────────────────┬─────────────────────────────────────┘
+                                │ HTTPS REST
+                                │ POST /checkpoints {studentId, checkpoint, direction, busId, schoolId, timestamp}
+                                │ POST /events {anomaly | childLeftOnBus} · PATCH /busState/{bus} {seatWeightKg}
+                                ▼
+ ┌─────────────────────── Firebase Realtime Database ──────────────────────┐
+ │ /checkpoints  /events  /absences  /busState  /data/{students, parents,   │
+ │                                      drivers, buses, stops, schools}     │
+ └───────┬───────────────────────────┬────────────────────────┬────────────┘
+         │ كل ٣ ثواني                 │                        │
+         ▼                            ▼                        ▼
+ ┌─ ولي الأمر ──────────┐  ┌─ السائق ───────────────┐  ┌─ المدرسة ──────────────┐
+ │ أطفاله فقط: الخط     │  │ حافلته اليوم: مكان كل  │  │ كل الطلاب ومكانهم،     │
+ │ الزمني والتنبيهات     │  │ طالب، الطفل المنسي،    │  │ نزلوا وما دخلوا،       │
+ │                      │  │ القراءات غير المتوقعة   │  │ التصعيد                 │
+ └──────────┬───────────┘  └───────────┬────────────┘  └───────────┬────────────┘
+            │  StudentLocationResolver يستنتج المكان من سلسلة المرور اليوم         │
+            │  CheckpointAlertPolicy يحسب المهل، و DerivedAlertWriter يكتبها مرة وحدة │
+            └────────────────────────────┬───────────────────────────────────┘
+                                         ▼
+                 NotificationSending: بانر + صوت · العاجل .timeSensitive · شاشة حمراء للسائق
 ```
 
 ---
@@ -49,6 +52,10 @@ RehlaAmena/
 │   ├── TripEvent.swift · AttentionAlert.swift
 │   ├── Location.swift        Coordinate, LocationReading, TripPoint, TripLocationUpdate
 │   ├── Outgoing.swift        AbsenceReport, LeaderMessage
+│   ├── Checkpoint.swift      CheckpointKind, PassDirection, CheckpointPass (مرور من /checkpoints)
+│   ├── StudentLocation.swift home/onBus/offBus/atSchool/offSchool + الانتقالات
+│   ├── AntennaRead.swift     قراءة هوائي UHF + مرور مكتشف
+│   ├── BusState.swift        وزن المقاعد الحي من /busState
 │   ├── TripEventRecord.swift TripEventType + حدث من /events
 │   ├── StudentProfile.swift  طالب من /data/students
 │   ├── AppNotification.swift تنبيه جاهز (ما يعرف محلي ولا Push)
@@ -58,6 +65,14 @@ RehlaAmena/
 ├── Services/            كل تواصل مع العالم الخارجي، وكل Service خلفه protocol
 │   ├── FirebaseClient.swift        protocol FirebaseRequesting (طلبات REST المشتركة)
 │   ├── FirebaseTripService.swift   protocol TripRemoteService
+│   ├── StudentLocationResolver.swift  يستنتج المكان من سلسلة المرور (الانتقالات الستة)
+│   ├── PassDirectionDetector.swift    in/out من ترتيب الهوائيين لكل طالب
+│   ├── CheckpointAlertPolicy.swift    المهل والتصعيد ومين يستقبل
+│   ├── TripEndInspector.swift         مين منسي لما تنتهي الرحلة
+│   ├── FirebaseCheckpointService.swift protocol CheckpointLog (/checkpoints)
+│   ├── FirebaseBusStateService.swift  protocol BusStateRepository (/busState)
+│   ├── CheckpointRecorder.swift       يسجّل المرور ويتحقق (anomaly)
+│   ├── DerivedAlertWriter.swift       يكتب التنبيهات المستحقة مرة وحدة (كتابة مشروطة)
 │   ├── FirebaseEventService.swift  protocols TripEventFeed + TripEventPublishing
 │   ├── FirebaseStudentService.swift protocol StudentDirectory
 │   ├── FirebaseDriverService.swift protocol DriverDirectory (السائقين والحافلات والتكليف)
@@ -79,7 +94,7 @@ RehlaAmena/
 ├── ViewModels/          الحالة والمنطق (@MainActor + ObservableObject)
 │   ├── LiveTripViewModel.swift (+Parent, +School)   مصدر الرحلة المشترك
 │   ├── FamilyViewModel.swift (+Presentation)          أطفال ولي الأمر الحقيقيين وحالتهم وأحداثهم وبلاغ الغياب
-│   ├── SchoolAlertsViewModel.swift      تنبيهات "طفل داخل الحافلة" اليوم لكل الحافلات (لوحة المدرسة)
+│   ├── SchoolDashboardViewModel.swift   لوحة المدرسة: كل الطلاب ومكانهم والتنبيهات
 │   ├── BusModeViewModel.swift · TripReplayViewModel.swift
 │   ├── AbsenceReportViewModel.swift · ContactLeaderViewModel.swift
 │   ├── NotificationsViewModel.swift      يربط الأحداث بالتنبيهات
@@ -98,10 +113,11 @@ RehlaAmena/
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
 
-RehlaAmenaTests/         اختبارات XCTest (٣١ اختبار)
+RehlaAmenaTests/         اختبارات XCTest (٥٤ اختبار)
 ├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
 ├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
-└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift · SchoolAlertsViewModelTests.swift
+├── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift
+└── CheckpointLogicTests.swift · CheckpointServicesTests.swift · SchoolDashboardViewModelTests.swift
 
 ESP32/
 ├── Wokwi/               sketch.ino · diagram.json · libraries.txt (محاكاة الحساسات)
@@ -124,38 +140,36 @@ ESP32/
 
 ## ٢. كيف تمشي البيانات من Firebase إلى الشاشة
 
-### المسار الأول: ولي الأمر يشوف حالة الطالب (قراءة)
+### المسار الأول: ولي الأمر يشوف مكان طفله (قراءة)
 
 ```
- ┌──────────┐   PATCH /trip.json    ┌──────────────────────┐
- │  ESP32   │ ────────────────────▶ │  Firebase Realtime   │
- │ (حساسات) │                       │      Database        │
- └──────────┘                       └──────────┬───────────┘
-                                               │ GET /trip.json كل ٣ ثواني
+ ┌──────────────┐ POST /checkpoints  ┌──────────────────────┐
+ │ ESP32 (قارئ  │ ─────────────────▶ │  Firebase Realtime   │
+ │ نقطة تفتيش)  │                    │      Database        │
+ └──────────────┘                    └──────────┬───────────┘
+                                                │ GET /checkpoints + /events + /absences كل ٣ ثواني
+                                                ▼
+                                    ┌───────────────────────────┐
+                                    │ FirebaseCheckpointService  │  Services
+                                    │ FamilyService · Events ... │
+                                    └──────────┬────────────────┘
                                                ▼
-                                   ┌──────────────────────────┐
-                                   │   FirebaseTripService    │  Services
-                                   │  fetchTrip() → LiveTrip  │
-                                   └──────────┬───────────────┘
-                                              │ LiveTrip أو TripServiceError
-                                              ▼
-                                   ┌──────────────────────────┐
-                                   │    LiveTripViewModel     │  ViewModels
-                                   │  @Published trip         │
-                                   │  studentStatus, events,  │
-                                   │  parentAlerts, tripSteps │
-                                   └──────────┬───────────────┘
-                                              │ @EnvironmentObject
-                       ┌──────────────┬───────┴──────┬────────────────┐
-                       ▼              ▼              ▼                ▼
-                   HomeView      MapScreen   NotificationsView  SchoolBusesView   Views
+                                    ┌───────────────────────────┐
+                                    │      FamilyViewModel       │  ViewModels
+                                    │ StudentLocationResolver ←  │  (المكان والخط الزمني)
+                                    │ CheckpointAlertPolicy   ←  │  (يكتب المهل المستحقة)
+                                    └──────────┬────────────────┘
+                                               │ @EnvironmentObject
+                         ┌─────────────────────┼───────────────────────┐
+                         ▼                     ▼                       ▼
+                     HomeView           ChildProfileView        NotificationsView   Views
 ```
 
-1. ‏`ParentTabView` (أو `SchoolHomeView`) ينشئ نسخة وحدة من `LiveTripViewModel` بـ `@StateObject`، ويشغّل `startPolling()` داخل `.task`.
-2. كل ٣ ثواني (`Config.Polling.tripRefreshInterval`) ينادي الـ ViewModel الدالة `tripService.fetchTrip()`.
-3. ‏`FirebaseTripService` يرسل الطلب ويتأكد إن الرد رقمه 200، ثم يحوّل JSON إلى `LiveTrip`. لو صار أي خطأ يرمي `TripServiceError`.
-4. الـ ViewModel يحدّث `@Published var trip`، فتنعاد رسمة كل الشاشات اللي تقرأ منه تلقائيًا.
-5. الشاشات ما تحسب شي. تقرأ قيم جاهزة مثل `session.tripSteps` و `session.homeAlert`.
+1. ‏`ParentTabView` ينشئ نسخة وحدة من `FamilyViewModel`، ويشغّل `start()` داخل `.task`.
+2. كل ٣ ثواني يقرأ أطفال `parent_01` ومرورهم وتنبيهاتهم وغيابهم.
+3. ‏`StudentLocationResolver` يعيد تشغيل مرور كل طفل اليوم، فيطلع مكانه الحالي وانتقالاته.
+4. الشاشات ما تحسب شي. تقرأ قيم جاهزة مثل `family.steps(ofChild:)` و`family.homeAlert`.
+5. ‏`NotificationsViewModel` (منفصل) يطلّع التنبيهات المحلية للمرورات والأحداث الجديدة بس.
 
 ### المسار الثاني: وضع الباص (كتابة)
 
@@ -168,10 +182,12 @@ ESP32/
 
 وإعادة الرحلة الحقيقية تمشي بنفس الطريقة، بس المصدر هو `TripFileLoader` (ملف CSV من بيانات Geolife) بدل الـ GPS.
 
-### لماذا ViewModel مشترك لحالة الرحلة؟
+### لماذا ViewModel مشترك لكل دور؟
 
-حالة الرحلة وحدة، وتعرضها أكثر من شاشة في نفس الوقت (الرئيسية، الخريطة، التنبيهات، ملف الطفل). لو كان لكل شاشة نسخة خاصة، بيصير عندنا أكثر من طلب لـ Firebase كل ٣ ثواني، وممكن تختلف الحالة بين الشاشات. عشان كذا:
-- ‏**`LiveTripViewModel`** هو مصدر الحقيقة الوحيد (Single Source of Truth)، ويتوزع على الشاشات عن طريق `@EnvironmentObject`.
+بيانات الدور تعرضها أكثر من شاشة في نفس الوقت. لو كان لكل شاشة نسخة خاصة، بيصير عندنا أكثر من طلب لـ Firebase كل ٣ ثواني، وممكن تختلف الحالة بين الشاشات. عشان كذا لكل دور مصدر حقيقة واحد (Single Source of Truth) يتوزع عن طريق `@EnvironmentObject`:
+- ولي الأمر: **`FamilyViewModel`** (و`LiveTripViewModel` لموقع الحافلة في الخريطة).
+- السائق: **`DriverSessionViewModel`**.
+- المدرسة: **`SchoolDashboardViewModel`**.
 - الشاشات اللي لها حالة أو منطق خاص (نموذج الغياب، الرسائل، البحث، وضع الباص...) لها ViewModel خاص فيها، والـ Services تنمرر له في `init`.
 
 ---
@@ -250,10 +266,10 @@ try await Task.sleep(for: Config.Polling.tripRefreshInterval)
 manager.distanceFilter = Config.BusMode.distanceFilterMeters
 speedKmh: max(location.speed, 0) * Config.Units.kmhPerMeterPerSecond
 ```
-وأنواع الأحداث اللي يكتبها ESP32 صارت enum بدل نصوص (نفس القيم حرفيًا في Firebase):
+وأنواع الأحداث صارت enum بدل نصوص (نفس القيم حرفيًا في Firebase):
 ```swift
 enum TripEventType: String, Codable, CaseIterable {
-    case boarded, droppedAtSchool, droppedAtHome, childLeftOnBus, busApproaching
+    case childLeftOnBus, busApproaching, childLeftOnBusEscalated, anomaly, missedSchoolEntry, missedBusBoarding
 }
 ```
 
@@ -313,72 +329,81 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 
 ---
 
-## ٤. التنبيهات لولي الأمر
+## ٤. نقاط التفتيش (Checkpoints) والتنبيهات
 
-### الفكرة
+### لماذا نقاط التفتيش؟
 
-لما يصير حدث في الرحلة (ركب، وصل المدرسة، نزل عند البيت، بقي في الحافلة، الحافلة تقترب)، ينكتب في Firebase تحت `/events`. التطبيق يكتشف الحدث الجديد، ويتأكد إن الطفل يخص ولي الأمر الحالي، وبعدها يطلّع تنبيه.
+الفكرة الأولى كانت «حالة رحلة» وحدة في `/trip` (ركب، جلس، وصل) لطالب واحد ومقعد مخصص. ما تتوسع: ما فيها هوية طالب، وما تعرف وين الطالب بين الباص والمدرسة. ونقاط التفتيش تحل هذا:
+- **الطالب ما يسوي شي:** قارئ UHF يقرأ بطاقته من الشنطة وهو يمر.
+- **كل مرور سجل مستقل** في `/checkpoints/{autoId}` = `{studentId, checkpoint, direction, busId, schoolId, timestamp}`، فعندنا تاريخ كامل نقدر نراجعه ونعيد حسابه.
+- **مكان الطالب يُستنتج** من آخر مرور صحيح، فما نحتاج نخزن الحالة كمصدر حقيقة.
+- **الفجوة بين الباص والمدرسة صارت مرئية:** «نزل من الباص ولم يدخل المدرسة» كانت مستحيلة في الفكرة القديمة.
 
-### شكل البيانات في Firebase
-
-```
-/events/{eventId}
-    type:      "boarded" | "droppedAtSchool" | "droppedAtHome" | "childLeftOnBus" | "busApproaching"
-    studentId: "student_01"
-    busId:     "bus_1"
-    stopId:    "stop_10"
-    timestamp: 1764400000000      ← ملي ثانية منذ ١٩٧٠ (المحاكاة تستخدم وقت الخادم {".sv":"timestamp"})
-
-/data/students/{studentId}
-    name:      "سلمان العبدالله"
-    parentId:  "parent_01"
-    busId:     "bus_1"
-    stopId:    "stop_10"
-```
-
-| النوع | نص التنبيه | الأولوية |
-|---|---|---|
-| `boarded` | ركب [اسم الطفل] الحافلة | عادية |
-| `droppedAtSchool` | وصل [اسم الطفل] المدرسة | عادية |
-| `droppedAtHome` | نزل [اسم الطفل] عند البيت | عادية |
-| `childLeftOnBus` | ⚠️ تنبيه عاجل: [اسم الطفل] ما زال داخل الحافلة بعد انتهاء الرحلة | عالية `.timeSensitive` |
-| `busApproaching` | الحافلة على بعد دقائق من محطتك | عادية |
-
-### مسار التنبيه
+### تحديد الاتجاه بالهوائيين (`PassDirectionDetector`)
 
 ```
- ESP32 / شاشة المحاكاة
-        │ POST /events
-        ▼
- ┌──────────────────┐   كل ٣ ثواني   ┌──────────────────────┐
- │  Firebase        │ ◀───────────── │ FirebaseEventService │  الأحداث الأحدث من آخر timestamp فقط
- │  /events         │                │  + EventCursorStore  │  (المؤشر محفوظ في UserDefaults)
- │  /data/students  │                └──────────┬───────────┘
- └────────▲─────────┘                           │ [IdentifiedTripEvent]
-          │                                     ▼
-          │  FirebaseStudentService  ┌──────────────────────────┐
-          └───────────────────────── │  NotificationsViewModel  │  ١) يجيب الطالب
-                                     │                          │  ٢) parentId == ولي الأمر الحالي؟
-                                     │                          │  ٣) يبني AppNotification بالنص العربي
-                                     └──────────┬───────────────┘
-                                                │ NotificationSending
-                                                ▼
-                                     ┌──────────────────────────┐
-                                     │ LocalNotificationService │  UNUserNotificationCenter
-                                     └──────────┬───────────────┘
-                                                ▼
-                                     تنبيه على الشاشة (حتى والتطبيق مفتوح: willPresent)
+ خارج ─── [هوائي خارجي] ─── الباب ─── [هوائي داخلي] ─── داخل
+ خارجي ثم داخلي خلال ٤ ثواني = in      داخلي ثم خارجي = out
+```
+القراءات تتجمع **لكل طالب لحاله** (حسب بطاقته)، فلو مر طالبين مع بعض، حتى باتجاهين، كل واحد ينحسب صح. والهوائي الثاني بعد النافذة = مرور غير مكتمل ويتجاهل. مغطى باختبارات `CheckpointLogicTests`.
+
+### استنتاج المكان (`StudentLocationResolver`)
+
+كل يوم يبدأ والطالب `home`، ونعيد تشغيل مروره اليوم بالترتيب. **بس ستة انتقالات مسموحة**:
+
+| من | النقطة | الاتجاه | إلى |
+|---|---|---|---|
+| home | باب الباص | in | onBus (ذهاب) |
+| onBus (ذهاب) | باب الباص | out | offBus |
+| offBus | بوابة المدرسة | in | atSchool |
+| atSchool | بوابة المدرسة | out | offSchool |
+| offSchool | باب الباص | in | onBus (عودة) |
+| onBus (عودة) | باب الباص | out | home |
+
+أي مرور ثاني (مثلًا `out` من الباص وهو مو راكب) **ما يغيّر الحالة**، وينكتب حدث `anomaly` للسائق والمدرسة: «قراءة غير متوقعة لـ [الاسم] عند [النقطة]». المرور الخام نفسه ينحفظ دائمًا، فما نخسر بيانات حساس. ونفس الجدول مكتوب في ESP32 (`nextLocation`).
+
+### ليش المقاعد بدون تخصيص؟
+
+ما فيه مقعد مخصص لأحد، والحساس يقيس **هل فيه وزن على المقاعد** (مجموع) بس. الهوية تجي من نقاط التفتيش، والوزن طبقة أمان ثانية تكشف طفل ما انقرت بطاقته (ضايعة أو ما مر من القارئ). عشان كذا انشالت خطوة «تأكيد الجلوس» ورقم المقعد من الواجهة والبيانات.
+
+### سلسلة التصعيد (الطفل المنسي)
+
+```
+ السائق يضغط «إنهاء الرحلة»
+   └─ طالب حالته onBus؟ ─── نعم → childLeftOnBus(studentId) ─┐
+   └─ وزن ≥ ١٠ كجم بدون طالب؟ ─ نعم → childLeftOnBus(unknown) ─┤
+                                                             ▼
+                          السائق فقط: شاشة حمراء + «تحققت من الحافلة»
+                              │                                   │
+       ضغط «تحققت» والوزن < الحد → resolvedAt (انتهى)     ما تحقق خلال دقيقتين (Debug: ٢٠ ث)
+       ضغط «تحققت» والوزن ≥ الحد → يبقى مفتوح                      ▼
+                                         childLeftOnBusEscalated  /events/{id}_escalated
+                                           طالب معروف → المدرسة + ولي أمره
+                                           وزن بدون طالب → المدرسة فقط
 ```
 
-### قرارات التصميم
+### المهل الثانية
 
-- **الإذن بعد تسجيل الدخول:** `NotificationsViewModel` ينشئه `ParentTabView`، وهذي الشاشة ما تظهر إلا بعد دخول ولي الأمر. أول خطوة في `start()` هي طلب الإذن. حساب المدرسة ما يطلب إذن التنبيهات أصلًا.
-- **ما يتكرر نفس التنبيه:** الخدمة تحفظ آخر `timestamp` شافته، وترجّع الأحداث اللي بعده فقط. ومعرّف كل تنبيه هو مفتاح الحدث في Firebase، فحتى لو انطلب نفس الحدث مرتين، iOS يستبدل التنبيه بدل ما يضيف واحد ثاني.
-- **أول تشغيل:** الأحداث القديمة اللي في Firebase ما تطلع كتنبيهات. نبدأ من آخر حدث موجود.
-- **القراءة بدون فهرس:** نستخدم `orderBy="$key"&limitToLast=50`، والترتيب بالمفتاح ما يحتاج `.indexOn` في قواعد Firebase.
-- **الحدث التالف ما يوقف الباقي:** لو حدث نوعه غير معروف أو ناقص حقول، نتجاوزه ونكمل باقي الأحداث.
-- **willPresent:** ‏`NotificationPresentationDelegate` ينركّب عند تشغيل التطبيق، ويرجّع `[.banner, .list, .sound]` عشان التنبيه يطلع حتى والتطبيق مفتوح.
-- **شاشة «محاكاة الأحداث» (مؤقتة):** مكانها في الإعدادات تحت «أدوات العرض (مؤقت)». فيها زر لكل نوع حدث، وتقدرين تختارين الطفل: طفلك (يطلع تنبيه) أو طفل لولي أمر ثاني (ما يطلع تنبيه)، عشان تثبتين قدام الدكتورة إن الفلترة شغالة. أول ضغطة تكتب الطفلين التجريبيين في `/data/students`.
+| الحالة | المهلة (Debug) | التنبيه | يوصل لـ |
+|---|---|---|---|
+| `offBus` ولم يمر `schoolGate in` | ١٠ دقائق (٣٠ ث) | «نزل [الاسم] من الباص ولم يدخل المدرسة» | ولي الأمر + المدرسة |
+| `offSchool` ولم يمر `busDoor in` | ١٠ دقائق (٣٠ ث) | «طلع [الاسم] من المدرسة ولم يركب الباص» | ولي الأمر + المدرسة |
+
+المهل في `Config.Checkpoints`، وأقصر في Debug عشان العرض. وصفحة المحاكاة فيها «تجاوز المهلة الآن».
+
+### مين يستقبل (`CheckpointAlertPolicy.audience`)
+
+| الحدث | السائق | ولي الأمر | المدرسة |
+|---|:-:|:-:|:-:|
+| مرور صحيح (ركب، نزل، دخل، طلع، وصل البيت) | المكان في القائمة | ✓ لأطفاله | المكان في اللوحة |
+| `anomaly` | ✓ | — | ✓ |
+| `childLeftOnBus` | ✓ (أول) | — | — |
+| `childLeftOnBusEscalated` | — | ✓ لو الطالب معروف | ✓ |
+| `missedSchoolEntry` / `missedBusBoarding` | — | ✓ | ✓ |
+
+### مين يحسب المهل بدون خادم؟
+
+ما عندنا Cloud Functions، فكل تطبيق مفتوح (ولي الأمر لأطفاله، والسائق لحافلته، والمدرسة للكل) يشغّل `CheckpointAlertPolicy` كل ٣ ثواني، ويكتب اللي حان وقته عن طريق `DerivedAlertWriter`. التنبيه له **مفتاح ثابت** (مثل `missedSchoolEntry_{passId}` و`{eventId}_escalated`)، والكتابة **مشروطة**: `PUT` مع `if-match: null_etag` تنجح بس لو المسار فاضي، وغير كذا Firebase يرد **412**. فلو لاحظ نفس الشي ثلاث أجهزة، ينكتب مرة وحدة بالضبط. جربناه على قاعدة البيانات الحقيقية: 200 ثم 412.
 
 ### الفرق بين التنبيه المحلي والـ Push
 
@@ -398,7 +423,7 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 
 1. **الحساب:** التسجيل في Apple Developer Program، ثم تفعيل Push Notifications و Time Sensitive Notifications في Signing & Capabilities.
 2. **التطبيق:** إضافة Firebase Messaging، وتسجيل الجهاز في APNs، وحفظ FCM token لكل ولي أمر في `/data/parents/{parentId}/tokens`.
-3. **الخادم:** كتابة Cloud Function تسمع على `onCreate("/events/{id}")`. تقرأ الطالب من `/data/students`، وتجيب tokens حق ولي أمره، وترسل التنبيه بنفس النصوص (`interruption-level: time-sensitive` للعاجل). منطق الفلترة اللي في `NotificationsViewModel` ينتقل للخادم.
+3. **الخادم:** Cloud Functions تسمع على `/checkpoints` و`/events`، وتطبّق نفس `StudentLocationResolver` و`CheckpointAlertPolicy`: تحسب المهل بجدولة (Scheduled Function كل دقيقة) بدل التطبيقات، وترسل لكل جهة حسب `audience`. هذا يحل أكبر حد في النموذج: التصعيد يصير حتى لو ما فيه تطبيق مفتوح.
 4. **التبديل في التطبيق:** إنشاء `PushNotificationService: NotificationSending` اللي يطلب الإذن ويسجّل الـ token. الاستطلاع كل ٣ ثواني يتوقف لأن الخادم صار هو اللي يرسل. ‏`NotificationPresentationDelegate` يبقى زي ما هو، لأن willPresent يشتغل مع Push بنفس الطريقة.
 5. **التنظيف:** حذف شاشة المحاكاة (أو تخليتها للمطورين فقط) بعد ما تصير حساسات ESP32 تكتب `/events` مباشرة.
 
@@ -548,10 +573,10 @@ DriverSessionViewModel (كل ٣ ثواني)
 
 | الدور | يشوف | ما يشوف | وين تنطبّق |
 |---|---|---|---|
-| **ولي الأمر** | تنبيهات أطفاله (`parentId` = هويته)، وبلاغات غيابهم | أطفال غيره وأحداثهم | `NotificationsViewModel.belongsToCurrentParent` |
-| **السائق الأساسي** | طلاب حافلته اليوم، وأولياء أمورهم وأرقامهم، وغيابهم، وأحداث «طفل داخل الحافلة» لحافلته | باقي الحافلات. ولو فيه بديل مكانه اليوم: **لا شيء** | `BusAssignmentResolver` ← `students(onBus:)` و`fetchAbsenceUpdate(forBus:)` وفلترة الأحداث |
+| **ولي الأمر** | مرور أطفاله وخطهم الزمني، و«نزل وما دخل / طلع وما ركب»، والتصعيد لطفله | أطفال غيره، والقراءات غير المتوقعة، والطفل المنسي قبل التصعيد | `NotificationsViewModel` + `CheckpointAlertPolicy.audience` |
+| **السائق الأساسي** | طلاب حافلته اليوم ومكانهم، وأولياء أمورهم وأرقامهم، وغيابهم، والطفل المنسي والقراءات غير المتوقعة لحافلته | باقي الحافلات. ولو فيه بديل مكانه اليوم: **لا شيء** | `BusAssignmentResolver` ← `students(onBus:)` و`fetchAbsenceUpdate(forBus:)` وفلترة الأحداث |
 | **السائق البديل** | الحافلة المكلّف فيها فقط، وفي فترة التكليف فقط، وتنبيهاتها من بداية تكليفه | تاريخ الحافلة قبل تكليفه، وأي حافلة ثانية | نفس الشي + `isWithinAssignment` |
-| **المدرسة** | كل الباصات والطلاب (لوحة تجريبية) | — | — |
+| **المدرسة** | كل الطلاب ومكانهم، واللي نزلوا وما دخلوا، والتصعيد والقراءات غير المتوقعة | الطفل المنسي قبل التصعيد (السائق أول) | `SchoolDashboardViewModel` |
 | **إدارة المدرسة** (نموذج: صفحة المحاكاة) | تكليف وإلغاء السائق البديل | — | تظهر في Debug فقط |
 
 مثال: لما ينكلّف بديل، السائق الأساسي **يفقد** صلاحية حافلته خلال ٣ ثواني، حتى لو التطبيق مفتوح، لأن التكليف ينفحص كل دورة. كل هذا مغطى باختبارات `DriverEventFilteringTests`.
@@ -564,12 +589,16 @@ DriverSessionViewModel (كل ٣ ثواني)
   1. **Firebase Auth** لتسجيل دخول حقيقي (ولي أمر، وسائق، وإدارة).
   2. **Security Rules** تطبّق نفس القواعد على الخادم، مثلًا السائق ما يقرأ `/data/students/{id}` إلا لو `busId` = حافلته المكلّف فيها اليوم.
   3. نقل الكتابة على `/events` لحساب جهاز ESP32 خاص.
+- **المهل يحسبها أي تطبيق مفتوح:** لو ما فيه ولا تطبيق مفتوح وقت انتهاء المهلة، التصعيد يتأخر لين ينفتح واحد. الحل الحقيقي Scheduled Cloud Function.
+- **حالة ESP32 محلية:** يبدأ كل تشغيل والطلاب في البيت، ويقرر `anomaly` من ذاكرته. التطبيق دائمًا يستنتج من `/checkpoints` كاملة، فلو اختلفوا التطبيق هو المرجع.
+- **قارئ UHF واحد لكل نقطة بهوائيين:** لو طالب ما انقرت بطاقته (ضايعة أو مغطاة)، ما ينسجل مروره. حساس الوزن يغطي جزء من هذا للطفل المنسي بس.
+- **حساس الوزن مجموع:** يعرف إن فيه أحد، ما يعرف مين ولا وين.
 - **هوية المستخدم تجريبية:** ولي الأمر ثابت `parent_01`، والسائق يدخل برمز بدون كلمة مرور.
 - **التنبيهات محلية:** توصل والتطبيق مفتوح أو في الخلفية لفترة قصيرة بس (شوفي «خطة الترقية إلى Push» فوق).
 - **بيانات Geolife:** رحلة «إعادة رحلة حقيقية» مأخوذة من بيانات **Geolife (Microsoft Research) في بكين**، **للاختبار فقط**، عشان نجرب الخريطة بحركة GPS حقيقية. ما تمثل مسارات الرياض.
-- **شاشات ولي الأمر:** تعرض أطفال `parent_01` الحقيقيين من `/data` بنفس تصميم Sketch: الاسم، والصف، والمدرسة، واللوحة، وبطاقة UHF، والحي، والحالة من `status` وأحداث اليوم، والأفعال حسب جنس الطفل. وقائد المركبة هو سائق حافلة الطفل اليوم (أو البديل). ما فيه رقم مقعد في البيانات، فيظهر «غير محدد». الخريطة والسجل لسا تجريبية.
-- **لوحة المدرسة:** بيانات تجريبية (`MockData`)، ما عدا التنبيهات: «طفل داخل الحافلة» اليوم من `/events` الحقيقية بأسماء `/data/students`.
-- **قناة `/trip` القديمة:** كانت تنبيهاتها (`seat_not_confirmed` و`seat_occupied_after_trip`) بدون `studentId`، فتظهر باسم تجريبي «سارة». شلناها، وصارت «يحتاج انتباهك» تجي من أحداث `childLeftOnBus` الحقيقية. `/trip` الحين للموقع (الخريطة) وعلامة الغياب بس، وكود القطع الحقيقية القديم (`ESP32/RehlaAmena`) لسا يكتب `alert` لكن التطبيق ما يقراه.
+- **شاشات ولي الأمر:** أطفال `parent_01` الحقيقيين من `/data`، والحالة والخط الزمني من `/checkpoints`، والأفعال حسب جنس الطفل. الخريطة والسجل لسا تجريبية.
+- **لوحة المدرسة:** حقيقية (طلاب، مكان، تنبيهات). اسم المدرسة ورمزها في الإعدادات تجريبيين، واللوحة تعرض كل المدارس.
+- **قناة `/trip` القديمة:** التطبيق يقرأ منها موقع الحافلة للخريطة بس، ويتجاهل باقي حقولها (boarded و seated و alert...). وكود القطع القديم `ESP32/RehlaAmena` لسا يكتب فيها.
 - **الوضع الداكن:** التطبيق مثبّت على الفاتح لأن التصميم ما فيه ألوان داكنة.
 - **Wokwi:** يمثّل قارئ UHF بأزرار، لأن المحاكي ما فيه قارئ UHF.
 
