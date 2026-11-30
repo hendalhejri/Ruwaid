@@ -18,9 +18,21 @@ struct EventSimulatorView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 targetSection
-                ForEach(viewModel.eventTypes, id: \.self) { type in
-                    SimulatedEventButton(type: type, isDisabled: !viewModel.canSend) { viewModel.simulate(type) }
+                SectionTitle(text: "نقاط التفتيش (قارئ UHF)")
+                ForEach(viewModel.checkpointButtons, id: \.title) { button in
+                    ScenarioButton(title: button.title, icon: button.checkpoint == .busDoor ? "bus.fill" : "graduationcap.fill",
+                                   isUrgent: false, isDisabled: !viewModel.canSend) { viewModel.pass(button.checkpoint, button.direction) }
                 }
+                ScenarioButton(title: "👥 طالبين مروا من باب الباص مع بعض", icon: "person.2.fill",
+                               isUrgent: false, isDisabled: !viewModel.canSend, action: viewModel.passTogether)
+                SectionTitle(text: "حساس المقاعد والطفل المنسي")
+                ScenarioButton(title: viewModel.seatsOccupied ? "⚖️ المقاعد: ٢٥ كجم (اضغط لتفريغها)" : "⚖️ المقاعد: فاضية (اضغط لوضع وزن)",
+                               icon: "scalemass.fill", isUrgent: false, isDisabled: !viewModel.canSend, action: viewModel.toggleSeatWeight)
+                ScenarioButton(title: "🛑 إنهاء الرحلة", icon: "exclamationmark.triangle.fill",
+                               isUrgent: true, isDisabled: !viewModel.canSend, action: viewModel.endTrip)
+                SectionTitle(text: "المهل")
+                ScenarioButton(title: "⏩ تجاوز المهلة الآن (تصعيد، نزل وما دخل…)", icon: "forward.fill",
+                               isUrgent: true, isDisabled: viewModel.isSending, action: viewModel.skipTimeouts)
                 if viewModel.canReportAbsence { absenceButton }
                 SimulatorStatus(status: viewModel.statusMessage, error: viewModel.errorMessage)
                 Divider().padding(.vertical, 8)
@@ -123,28 +135,29 @@ private struct SubstituteAssignmentSection: View {
     }
 }
 
-// زر حدث واحد
-private struct SimulatedEventButton: View {
-    let type: TripEventType
+// زر سيناريو واحد
+private struct ScenarioButton: View {
+    let title: String
+    let icon: String
+    let isUrgent: Bool                                 // العاجل بالأحمر
     let isDisabled: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                IconCircle(systemName: type.simulatorIcon,
-                           color: type.isUrgent ? .danger : .brandPrimary,          // العاجل بالأحمر
-                           background: type.isUrgent ? .dangerLight : .brandLight)
-                Text(type.simulatorTitle)
+                IconCircle(systemName: icon,
+                           color: isUrgent ? .danger : .brandPrimary,
+                           background: isUrgent ? .dangerLight : .brandLight)
+                Text(title)
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.leading)
                 Spacer()
-                Image(systemName: "paperplane.fill")
-                    .foregroundStyle(Color.brandPrimary)
             }
             .cardStyle(padding: 12)
         }
-        .disabled(isDisabled)                          // ما نرسل حدثين مع بعض
+        .disabled(isDisabled)                          // ما نرسل عمليتين مع بعض
     }
 }
 

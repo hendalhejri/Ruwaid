@@ -16,7 +16,7 @@ struct SimulatorTarget: Identifiable {
     let hint: String                                   // وش المفروض يصير
 }
 
-// شاشة "محاكاة الأحداث" المؤقتة: تكتب أحداث وغياب في Firebase كأنها من الحساسات وأولياء الأمور
+// شاشة "محاكاة الأحداث" المؤقتة: تمثّل قارئات نقاط التفتيش وحساس المقاعد وإدارة المدرسة — نفس سيناريوهات Wokwi
 @MainActor
 final class EventSimulatorViewModel: ObservableObject {
     @Published private(set) var targets: [SimulatorTarget] = []    // خياران: داخل الصلاحية وخارجها (اختبار)
@@ -24,15 +24,25 @@ final class EventSimulatorViewModel: ObservableObject {
     @Published private(set) var isSending = false                  // نعطّل الأزرار وقت الإرسال
     @Published private(set) var statusMessage: String?             // آخر عملية نجحت
     @Published private(set) var errorMessage: String?              // آخر خطأ (يظهر بالأحمر)
+    @Published private(set) var seatsOccupied = false              // حساس المقاعد يقيس وزن؟
 
     let audience: SimulatorAudience                    // ولي أمر أو سائق
-    let eventTypes = TripEventType.allCases            // زر لكل نوع
+    let checkpointButtons: [(title: String, checkpoint: CheckpointKind, direction: PassDirection)] = [
+        ("🚌 ركب (باب الباص · داخل)", .busDoor, .in),
+        ("🚌 نزل (باب الباص · طالع)", .busDoor, .out),
+        ("🏫 دخل (بوابة المدرسة · داخل)", .schoolGate, .in),
+        ("🏫 طلع (بوابة المدرسة · طالع)", .schoolGate, .out)
+    ]
 
     private let eventPublisher: TripEventPublishing    // يكتب في /events
     private let absenceRegistry: AbsenceRegistry       // يكتب في /absences
     private let studentDirectory: StudentDirectory     // طلاب الحافلات
     private let driverDirectory: DriverDirectory       // الحافلات (عشان نلقى "حافلة ثانية")
     private let family: FamilyDirectory                // أطفال ولي الأمر الحالي
+    private let recorder: CheckpointRecording          // يسجّل المرور ويتحقق من الحالة
+    private let checkpointLog: CheckpointLog           // المرورات (للطفل المنسي)
+    private let busStates: BusStateRepository          // وزن المقاعد
+    private let eventFeed: TripEventFeed               // الأحداث (لتجاوز المهلة)
 
     convenience init(audience: SimulatorAudience) {
         self.init(audience: audience,
@@ -40,7 +50,11 @@ final class EventSimulatorViewModel: ObservableObject {
                   absenceRegistry: FirebaseAbsenceService(),
                   studentDirectory: FirebaseStudentService(),
                   driverDirectory: FirebaseDriverService(),
-                  family: FamilyService())
+                  family: FamilyService(),
+                  recorder: CheckpointRecorder(),
+                  checkpointLog: FirebaseCheckpointService(),
+                  busStates: FirebaseBusStateService(),
+                  eventFeed: FirebaseEventService())
     }
 
     init(audience: SimulatorAudience,
@@ -48,13 +62,21 @@ final class EventSimulatorViewModel: ObservableObject {
          absenceRegistry: AbsenceRegistry,
          studentDirectory: StudentDirectory,
          driverDirectory: DriverDirectory,
-         family: FamilyDirectory) {
+         family: FamilyDirectory,
+         recorder: CheckpointRecording,
+         checkpointLog: CheckpointLog,
+         busStates: BusStateRepository,
+         eventFeed: TripEventFeed) {
         self.audience = audience
         self.eventPublisher = eventPublisher
         self.absenceRegistry = absenceRegistry
         self.studentDirectory = studentDirectory
         self.driverDirectory = driverDirectory
         self.family = family
+        self.recorder = recorder
+        self.checkpointLog = checkpointLog
+        self.busStates = busStates
+        self.eventFeed = eventFeed
     }
 
     // MARK: - نصوص الشاشة
@@ -130,12 +152,107 @@ final class EventSimulatorViewModel: ObservableObject {
             .map { (id: $0.key, profile: $0.value) }
     }
 
-    // MARK: - الإرسال
+    // MARK: - نقاط التفتيش
 
-    func simulate(_ type: TripEventType) {
+    // مرور الطالب المختار — المسجّل يتحقق من حالته: صحيح يغيّر مكانه، غير متوقع يكتب anomaly
+    func pass(_ checkpoint: CheckpointKind, _ direction: PassDirection) {
         guard let target = selectedTarget else { return }
-        perform(success: "انرسل: \(type.simulatorTitle) — \(target.profile.name)") {
-            try await self.eventPublisher.publish(type, studentId: target.id, busId: target.profile.busId, stopId: target.profile.stopId)
+        perform(success: nil) {
+            let outcome = try await self.recorder.record(self.newPass(for: target.id, target.profile, checkpoint, direction))
+            self.statusMessage = self.describe(outcome, name: target.profile.name, checkpoint: checkpoint)
+        }
+    }
+
+    // طالبين يمرون من باب الباص مع بعض: قراءات الهوائيين متداخلة، والاتجاه ينحسب لكل واحد لحاله
+    func passTogether() {
+        guard let target = selectedTarget else { return }
+        perform(success: nil) {
+            let pair = try await self.twoStudents(onBus: target.profile.busId, including: target.id)
+            let passes = try await self.checkpointLog.fetchRecentPasses()
+            let reads = pair.enumerated().flatMap { index, student in                        // متداخلة بفرق ربع ثانية
+                self.antennaReads(for: student.id, direction: self.validBusDoorDirection(of: student.id, passes: passes), offset: Double(index) * 0.25)
+            }
+            var results: [String] = []
+            for detected in PassDirectionDetector().passes(from: reads) {
+                guard let student = pair.first(where: { $0.id == detected.studentId }) else { continue }
+                let outcome = try await self.recorder.record(self.newPass(for: student.id, student.profile, .busDoor, detected.direction))
+                results.append(self.describe(outcome, name: student.profile.name, checkpoint: .busDoor))
+            }
+            self.statusMessage = results.joined(separator: "\n")
+        }
+    }
+
+    // الاتجاه المنطقي عند باب الباص حسب مكان الطالب الحين (داخل لو برّا، طالع لو راكب)
+    private func validBusDoorDirection(of studentId: String, passes: [IdentifiedCheckpointPass]) -> PassDirection {
+        StudentLocationResolver().timeline(of: studentId, passes: passes, day: DayFormatter.today).location.isOnBus ? .out : .in
+    }
+
+    // قراءتين: in = خارجي ثم داخلي ، out = العكس
+    private func antennaReads(for studentId: String, direction: PassDirection, offset: TimeInterval) -> [AntennaRead] {
+        let order: [AntennaPosition] = direction == .in ? [.outer, .inner] : [.inner, .outer]
+        return order.enumerated().map { AntennaRead(studentId: studentId, antenna: $1, time: offset + Double($0)) }
+    }
+
+    private func twoStudents(onBus busId: String, including studentId: String) async throws -> [IdentifiedStudent] {
+        let onBus = try await studentDirectory.students(onBus: busId).sorted { $0.value.name < $1.value.name }
+        let first = onBus.first { $0.key == studentId }
+        let second = onBus.first { $0.key != studentId }
+        return [first, second].compactMap { $0 }.map { IdentifiedStudent(id: $0.key, profile: $0.value) }
+    }
+
+    private func newPass(for studentId: String, _ profile: StudentProfile, _ checkpoint: CheckpointKind, _ direction: PassDirection) -> NewCheckpointPass {
+        NewCheckpointPass(studentId: studentId, checkpoint: checkpoint, direction: direction,
+                          busId: profile.busId, schoolId: profile.schoolId ?? "")
+    }
+
+    private func describe(_ outcome: RecordOutcome, name: String, checkpoint: CheckpointKind) -> String {
+        switch outcome {
+        case .moved(let location): "انسجّل: \(name) ← \(location.status(isFemale: false, arrivedHomeToday: true).title)"
+        case .anomaly: "قراءة غير متوقعة لـ \(name) عند \(checkpoint.displayName) — انكتب anomaly وما تغيّرت حالته"
+        }
+    }
+
+    // MARK: - حساس المقاعد وإنهاء الرحلة
+
+    // يبدّل وزن المقاعد بين فاضي و٢٥ كجم (مجموع، بدون مقعد مخصص)
+    func toggleSeatWeight() {
+        guard let busId = selectedTarget?.profile.busId else { return }
+        let newValue = !seatsOccupied
+        perform(success: newValue ? "حساس المقاعد: ٢٥ كجم" : "حساس المقاعد: فاضي") {
+            try await self.busStates.setSeatWeight(newValue ? Self.demoSeatWeightKg : 0, forBus: busId)
+            self.seatsOccupied = newValue
+        }
+    }
+    private static let demoSeatWeightKg = 25.0         // وزن طفل تقريبًا
+
+    // "إنهاء الرحلة": أي طالب onBus، أو وزن بدون طالب معروف → childLeftOnBus للسائق
+    func endTrip() {
+        guard let target = selectedTarget else { return }
+        let busId = target.profile.busId
+        perform(success: nil) {
+            let busStudentIds = Set(try await self.studentDirectory.students(onBus: busId).keys)
+            let weight = try await self.busStates.state(ofBus: busId)?.seatWeightKg ?? 0
+            let toReport = TripEndInspector().studentsToReport(busStudentIds: busStudentIds,
+                                                               passes: try await self.checkpointLog.fetchRecentPasses(),
+                                                               seatWeightKg: weight)
+            for studentId in toReport {
+                try await self.eventPublisher.publish(.childLeftOnBus, studentId: studentId, busId: busId, stopId: "")
+            }
+            self.statusMessage = toReport.isEmpty ? "الحافلة فاضية — ما فيه طفل منسي" : "طفل منسي: انرسل للسائق (\(toReport.count))"
+        }
+    }
+
+    // MARK: - المهل
+
+    // "تجاوز المهلة الآن": يكتب كل التنبيهات المعلّقة فورًا (تصعيد، نزل وما دخل، طلع وما ركب)
+    func skipTimeouts() {
+        perform(success: "انكتبت التنبيهات المعلّقة") {
+            let students = try await self.studentDirectory.allStudents()
+            let immediate = DerivedAlertWriter(publisher: self.eventPublisher,
+                                               policy: CheckpointAlertPolicy(escalationTimeout: 0, missedEntryTimeout: 0, missedBoardingTimeout: 0))
+            try await immediate.writeDueAlerts(passes: try await self.checkpointLog.fetchRecentPasses(),
+                                               events: try await self.eventFeed.fetchRecentEvents(),
+                                               studentIds: Set(students.keys), studentBus: students.mapValues(\.busId), now: Date())
         }
     }
 
@@ -150,13 +267,14 @@ final class EventSimulatorViewModel: ObservableObject {
     }
 
     // تشغيل عملية وحدة مع حالة الأزرار والرسائل (بدل تكرارها في كل زر)
-    private func perform(success: String, _ operation: @escaping () async throws -> Void) {
+    // success = nil: العملية نفسها تكتب الرسالة
+    private func perform(success: String?, _ operation: @escaping () async throws -> Void) {
         Task {
             isSending = true
             defer { isSending = false }
             do {
                 try await operation()
-                statusMessage = success
+                if let success { statusMessage = success }
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription  // رسالة عربية من TripServiceError
