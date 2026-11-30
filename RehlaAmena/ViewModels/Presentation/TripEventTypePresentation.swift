@@ -22,19 +22,7 @@ extension TripEventType {
         }
     }
 
-    // نص الزر في شاشة المحاكاة
-    var simulatorTitle: String {
-        switch self {
-        case .childLeftOnBus: "طفل منسي (عاجل)"
-        case .busApproaching: "الحافلة تقترب"
-        case .childLeftOnBusEscalated: "تصعيد الطفل المنسي"
-        case .anomaly: "قراءة غير متوقعة"
-        case .missedSchoolEntry: "نزل وما دخل المدرسة"
-        case .missedBusBoarding: "طلع وما ركب الباص"
-        }
-    }
-
-    // أيقونة النوع
+    // أيقونة النوع (بطاقات التنبيهات وصفوف النشاط)
     var simulatorIcon: String {
         switch self {
         case .childLeftOnBus: "exclamationmark.triangle.fill"
