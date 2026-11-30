@@ -1,6 +1,7 @@
 // يحدد حافلة السائق اليوم من /data/buses — منطق صلاحيات بحت بدون شبكة، فسهل نختبره
 protocol BusAssignmentResolving {
     func assignment(forDriver driverId: String, buses: [String: BusProfile], today: String) -> DriverAssignment
+    func activeDriverId(of bus: BusProfile, today: String) -> String?         // مين يسوق الحافلة اليوم (البديل لو فعّال)
 }
 
 struct BusAssignmentResolver: BusAssignmentResolving {
@@ -24,6 +25,11 @@ struct BusAssignmentResolver: BusAssignmentResolving {
         }
         // ٤) ما له أي حافلة فعّالة
         return .unassigned
+    }
+
+    // قائد المركبة اليوم: البديل لو تكليفه فعّال، وإلا السائق الأساسي
+    func activeDriverId(of bus: BusProfile, today: String) -> String? {
+        activeSubstitute(of: bus, today: today)?.driverId ?? bus.primaryDriverId
     }
 
     // التكليف فعّال لو فيه سائق واليوم بين from و to

@@ -5,7 +5,7 @@ import Foundation                                      // JSONDecoder و Date
 @MainActor
 final class FakeFirebaseClient: FirebaseRequesting {
     var responses: [String: String] = [:]              // المسار → نص JSON (المسار الناقص = null)
-    private(set) var sentRequests: [(path: String, method: HTTPMethod)] = []   // الكتابات اللي صارت
+    private(set) var sentRequests: [(path: String, method: HTTPMethod, body: [String: Any])] = []   // الكتابات اللي صارت مع محتواها
 
     func get<Value: Decodable>(_ type: Value.Type, path: String, query: [URLQueryItem]) async throws -> Value {
         let json = responses[path] ?? "null"           // مثل Firebase: مسار فاضي يرجّع null
@@ -13,7 +13,7 @@ final class FakeFirebaseClient: FirebaseRequesting {
     }
 
     func send(_ body: [String: Any], to path: String, method: HTTPMethod) async throws {
-        sentRequests.append((path: path, method: method))   // نسجّل بس
+        sentRequests.append((path: path, method: method, body: body))   // نسجّل بس
     }
 }
 
@@ -52,8 +52,8 @@ enum Fixture {
     // /data/students: طالبان في bus_1 لولي الأمر parent_01، وطالبة في bus_1 لولي أمر ثاني، وطالبة في bus_2
     static let studentsJSON = """
     {
-      "student_01": {"name": "سلمان العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_10", "grade": 2},
-      "student_02": {"name": "دانة العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_01", "grade": 2},
+      "student_01": {"name": "سلمان العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_10", "grade": 2, "gender": "ذكر", "status": "onBus", "tagId": "TAG-0001", "schoolId": "school_1"},
+      "student_02": {"name": "دانة العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_01", "grade": 2, "gender": "أنثى", "status": "home", "tagId": "TAG-0002", "schoolId": "school_1"},
       "student_07": {"name": "لمى الزهراني", "parentId": "parent_04", "busId": "bus_1", "stopId": "stop_10", "grade": "1"},
       "student_03": {"name": "مها الدوسري", "parentId": "parent_02", "busId": "bus_2", "stopId": "stop_06", "grade": 3}
     }

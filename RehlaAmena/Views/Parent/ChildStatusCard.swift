@@ -14,7 +14,7 @@ struct ChildStatusCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(child.name)
                         .font(.headline)
-                    Text("الصف الثالث · باص \(child.bus)")
+                    Text("\(child.shortGrade) · باص \(child.bus)")
                         .font(.footnote)
                         .opacity(0.7)
                 }

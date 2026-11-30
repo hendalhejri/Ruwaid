@@ -2,7 +2,8 @@ import SwiftUI
 
 // التنبيهات
 struct NotificationsView: View {
-    @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var session: LiveTripViewModel     // تنبيهات الحساسات
+    @EnvironmentObject private var family: FamilyViewModel        // أحداث الأطفال الحقيقية
     @StateObject private var viewModel = NotificationsListViewModel()
 
     var body: some View {
@@ -15,11 +16,12 @@ struct NotificationsView: View {
                 .pickerStyle(.segmented)
                 .padding(.bottom, 8)
                 if viewModel.showsAttentionOnly {
-                    AttentionOnlySection(alerts: session.parentAlerts)
+                    AttentionOnlySection(alerts: session.parentAlerts, leaderCallURL: family.leaderCallURL)
                 } else {
                     AllNotificationsSection(todayAlerts: session.todayAlerts,
-                                            todayEvents: session.todayEvents,
-                                            yesterdayEvents: viewModel.yesterdayEvents)
+                                            todayEvents: family.todayEvents,
+                                            yesterdayEvents: family.yesterdayEvents,
+                                            leaderCallURL: family.leaderCallURL)
                 }
             }
             .padding(24)
@@ -33,6 +35,7 @@ struct NotificationsView: View {
 // "يحتاج انتباهك" فقط
 private struct AttentionOnlySection: View {
     let alerts: [AttentionAlert]
+    let leaderCallURL: URL                                        // اتصال بقائد المركبة الحقيقي
 
     var body: some View {
         Text("نخبرك فقط عند الحاجة، ونوضح لك ما قمنا به")
@@ -43,7 +46,7 @@ private struct AttentionOnlySection: View {
                 .foregroundStyle(Color.safe)
                 .cardStyle()
         }
-        ForEach(alerts) { AlertCard(alert: $0) }
+        ForEach(alerts) { AlertCard(alert: $0, leaderCallURL: leaderCallURL) }
     }
 }
 
@@ -52,10 +55,11 @@ private struct AllNotificationsSection: View {
     let todayAlerts: [AttentionAlert]
     let todayEvents: [TripEvent]
     let yesterdayEvents: [TripEvent]
+    let leaderCallURL: URL
 
     var body: some View {
         SectionTitle(text: "اليوم")
-        ForEach(todayAlerts) { AlertCard(alert: $0) }
+        ForEach(todayAlerts) { AlertCard(alert: $0, leaderCallURL: leaderCallURL) }
         ForEach(todayEvents) { EventRow(event: $0) }
         SectionTitle(text: "أمس")
         ForEach(yesterdayEvents) { EventRow(event: $0) }

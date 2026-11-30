@@ -24,13 +24,10 @@ final class FamilyService: FamilyDirectory {
         self.students = students
     }
 
+    // قراءة جديدة كل مرة (مو من الكاش) لأن status الطالب يتغير مع كل ركوب ونزول
     func children(ofParent parentId: String) async throws -> [IdentifiedStudent] {
         let childIds = try await parents.parent(withId: parentId)?.childIds ?? []   // ولي أمر بدون أطفال = قائمة فاضية
-        var children: [IdentifiedStudent] = []
-        for childId in childIds {
-            guard let profile = try await students.student(withId: childId) else { continue }   // طفل محذوف = نتجاوزه
-            children.append(IdentifiedStudent(id: childId, profile: profile))
-        }
-        return children
+        let allStudents = try await students.allStudents()                         // طلب واحد بدل طلب لكل طفل
+        return childIds.compactMap { id in allStudents[id].map { IdentifiedStudent(id: id, profile: $0) } }   // طفل محذوف = نتجاوزه
     }
 }

@@ -14,46 +14,6 @@ extension LiveTripViewModel {
         return .notBoarded
     }
 
-    // خطوات الرحلة الثلاث في بطاقة الطالب
-    var tripSteps: [TripStepInfo] {
-        [
-            TripStepInfo(number: 1, title: "ركوب الباص",
-                         time: trip.boardedAt.map { "\($0) · بالبطاقة" } ?? "بانتظار البطاقة",   // الوقت أو حالة الانتظار
-                         isDone: trip.boarded || trip.arrived),                                   // لو وصل فأكيد ركب
-            TripStepInfo(number: 2, title: "تأكيد الجلوس",
-                         time: trip.seatedAt.map { "\($0) · حساس الوزن" } ?? "بانتظار الحساس",
-                         isDone: trip.seated || trip.arrived),
-            TripStepInfo(number: 3, title: "الوصول للمدرسة",
-                         time: trip.arrivedAt ?? "متوقع ٧:١٥ ص",
-                         isDone: trip.arrived)
-        ]
-    }
-
-    // MARK: - النشاطات
-
-    // نشاطات اليوم، الأحدث أول
-    var todayEvents: [TripEvent] {
-        let events = [boardedEvent, seatedEvent, arrivedEvent].compactMap { $0 }   // نشيل اللي ما صار
-        return events.reversed()                                                   // الأحدث فوق
-    }
-
-    // آخر نشاطات للرئيسية
-    var recentEvents: [TripEvent] {
-        Array(todayEvents.prefix(Config.Display.homeRecentEventsLimit))
-    }
-
-    private var boardedEvent: TripEvent? {
-        trip.boardedAt.map { TripEvent(icon: "creditcard", title: "ركبت \(childFirstName) الباص", detail: "مرّرت بطاقتها عند الباب", time: $0, kind: .info) }
-    }
-
-    private var seatedEvent: TripEvent? {
-        trip.seatedAt.map { TripEvent(icon: "checkmark", title: "\(childFirstName) في مقعدها", detail: "تأكدنا من جلوسها", time: $0, kind: .safe) }
-    }
-
-    private var arrivedEvent: TripEvent? {
-        trip.arrivedAt.map { TripEvent(icon: "graduationcap", title: "وصلت \(childFirstName) المدرسة", detail: "وصلت بسلام", time: $0, kind: .safe) }
-    }
-
     // الاسم الأول للطفل (كان يتكرر في أكثر من مكان)
     var childFirstName: String {
         MockData.child.name.components(separatedBy: " ").first ?? ""

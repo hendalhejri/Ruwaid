@@ -3,6 +3,7 @@ import SwiftUI
 // بطاقة تنبيه مع إجراء واحد بسيط
 struct AlertCard: View {
     let alert: AttentionAlert
+    var leaderCallURL: URL = ContactLinks.callLeader               // ولي الأمر يمرر رقم القائد الحقيقي؛ المدرسة تستخدم الافتراضي
 
     private var isImportant: Bool { alert.kind == .important }   // المهم له خلفية حمراء
 
@@ -41,7 +42,7 @@ struct AlertCard: View {
         case .reportAbsence:
             NavigationLink { AbsenceReportView() } label: { actionLabel }
         case .callLeader:
-            Link(destination: ContactLinks.callLeader) { actionLabel }
+            Link(destination: leaderCallURL) { actionLabel }
         }
     }
 

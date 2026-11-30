@@ -46,7 +46,7 @@ extension DriverAlert {
     }
 
     var timeText: String {
-        occurredAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(.arabic))   // مثل ٦:٤٢ ص
+        occurredAt.arabicShortTime                     // مثل ٦:٤٢ ص
     }
 
     // نفس نموذج صف النشاط عند ولي الأمر، عشان نعيد استخدام EventRow

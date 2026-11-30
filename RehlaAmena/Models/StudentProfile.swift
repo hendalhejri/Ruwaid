@@ -5,4 +5,8 @@ struct StudentProfile {
     let busId: String                                  // حافلته — السائق يشوف بس طلاب حافلته
     let stopId: String                                 // محطته (اسمها في /data/stops)
     var grade: String?                                 // صفه — في Firebase ينحفظ رقم مثل 2
+    var gender: String? = nil                          // "ذكر" أو "أنثى" (لتصريف الأفعال: ركب / ركبت)
+    var schoolId: String? = nil                        // مدرسته (اسمها في /data/schools)
+    var tagId: String? = nil                           // رقم بطاقة UHF
+    var status: String? = nil                          // home | onBus | atSchool (يكتبها ESP32)
 }

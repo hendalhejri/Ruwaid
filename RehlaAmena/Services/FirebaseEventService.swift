@@ -4,6 +4,7 @@ import Foundation                                      // URLQueryItem
 protocol TripEventFeed {
     func fetchNewEvents() async throws -> [IdentifiedTripEvent]        // الأحداث اللي صارت بعد آخر فحص، من الأقدم للأحدث
     func fetchEventUpdate() async throws -> TripEventUpdate            // آخر الأحداث (للسجل) + الجديد منها (للتنبيه) بطلب واحد
+    func fetchRecentEvents() async throws -> [IdentifiedTripEvent]     // آخر الأحداث للعرض فقط (ما يحرّك مؤشر التنبيهات)
 }
 
 // نتيجة فحص واحد
@@ -45,7 +46,7 @@ final class FirebaseEventService: TripEventFeed, TripEventPublishing {
     }
 
     // يقرأ آخر الأحداث (بالمفتاح، فما نحتاج .indexOn) ويرتبها بالوقت
-    private func fetchRecentEvents() async throws -> [IdentifiedTripEvent] {
+    func fetchRecentEvents() async throws -> [IdentifiedTripEvent] {
         let query = [
             URLQueryItem(name: "orderBy", value: Config.Events.orderByKeyValue),               // orderBy="$key"
             URLQueryItem(name: "limitToLast", value: String(Config.Events.recentFetchLimit))   // آخر ٥٠

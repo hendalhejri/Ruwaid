@@ -10,23 +10,17 @@ final class LiveTripViewModel: ObservableObject {
     @Published private(set) var lastError: TripServiceError?   // آخر خطأ؛ ما ينعرض في الشاشات، يطبع في الـ console
 
     private let tripService: TripRemoteService         // التواصل مع Firebase (protocol عشان نقدر نبدله)
-    private let absenceRegistry: AbsenceRegistry       // بلاغات الغياب في /absences (يقراها السائق)
-    private let family: FamilyDirectory                // أطفال ولي الأمر الحالي (للبلاغ)
     private let errorLogger: ErrorLogging              // وين نسجل الأخطاء
 
     // الـ Services تنمرر في init (Dependency Injection)
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
-        self.init(tripService: FirebaseTripService(), absenceRegistry: FirebaseAbsenceService(), family: FamilyService(), errorLogger: ConsoleErrorLogger())
+        self.init(tripService: FirebaseTripService(), errorLogger: ConsoleErrorLogger())
     }
 
     init(tripService: TripRemoteService,
-         absenceRegistry: AbsenceRegistry,
-         family: FamilyDirectory,
          errorLogger: ErrorLogging) {
         self.tripService = tripService
-        self.absenceRegistry = absenceRegistry
-        self.family = family
         self.errorLogger = errorLogger
     }
 
@@ -59,39 +53,6 @@ final class LiveTripViewModel: ObservableObject {
             return true
         } catch {
             return false                               // Task.sleep يرمي فقط عند الإلغاء
-        }
-    }
-
-    // MARK: - إجراءات ولي الأمر
-
-    // يبلّغ عن غياب: نحدّث الشاشة فورًا ثم نرسل لـ Firebase
-    // date: يوم الغياب بصيغة yyyy-MM-dd (اليوم أو غداً من النموذج)
-    func reportAbsence(tripName: String, reason: String, date: String) async {
-        trip.absent = true                             // الحالة تتغير مباشرة في كل الشاشات
-        await markTripAbsent()                         // نعدّل /trip
-        await submitAbsence(tripName: tripName, reason: reason, date: date)   // نضيف البلاغ لـ /absences
-    }
-
-    // العمليتين منفصلات: فشل وحدة ما يمنع الثانية (نفس السلوك القديم)
-    private func markTripAbsent() async {
-        do {
-            try await tripService.markTripAbsent()
-        } catch {
-            record(error, context: "تعليم الغياب")
-        }
-    }
-
-    private func submitAbsence(tripName: String, reason: String, date: String) async {
-        do {
-            guard let child = try await family.children(ofParent: MockData.currentParentId).first else { return }   // أول طفل لولي الأمر
-            let report = AbsenceReport(studentId: child.id,                    // الطفل الحقيقي في /data/students
-                                       busId: child.profile.busId,             // حافلته (عشان يوصل لسائقها فقط)
-                                       date: date,
-                                       tripName: tripName,
-                                       reason: reason)
-            try await absenceRegistry.submit(report)
-        } catch {
-            record(error, context: "إرسال بلاغ الغياب")
         }
     }
 

@@ -22,25 +22,6 @@ extension StudentStatus {
     }
 }
 
-extension LiveTrip {
-    // نص الحالة لولي الأمر
-    var statusTitle: String {
-        if absent == true { return "غائبة اليوم" }
-        if arrived { return "وصلت المدرسة" }
-        if seated { return "في الباص" }
-        if boarded { return "بانتظار تأكيد الجلوس" }
-        return "لم تركب بعد"
-    }
-
-    // نوعها (يحدد اللون)
-    var statusKind: EventKind {
-        if absent == true { return .info }
-        if arrived || seated { return .safe }
-        if boarded { return .warning }
-        return .info
-    }
-}
-
 extension TripStatus {
     // أيقونة الرحلة في السجل
     var iconName: String {

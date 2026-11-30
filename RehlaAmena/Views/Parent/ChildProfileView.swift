@@ -2,8 +2,12 @@ import SwiftUI
 
 // ملف الطفل
 struct ChildProfileView: View {
-    @EnvironmentObject private var session: LiveTripViewModel
-    private let child = MockData.child
+    let childId: String                                         // الطفل المعروض (من الرئيسية أو الإعدادات)
+    @EnvironmentObject private var family: FamilyViewModel      // بيانات الأطفال الحقيقية
+
+    // الطفل من البيانات الحقيقية (أو البيانات التجريبية لو ما تحمّل)
+    private var child: Child { family.child(withId: childId) ?? MockData.child }
+    private var status: (title: String, kind: EventKind) { family.status(ofChild: childId) }
 
     var body: some View {
         ScrollView {
@@ -35,13 +39,13 @@ struct ChildProfileView: View {
                 .font(.title2.bold())
             Text(child.grade)
                 .foregroundStyle(Color.textSecondary)
-            Label(session.trip.statusTitle, systemImage: "circle.fill")
+            Label(status.title, systemImage: "circle.fill")
                 .labelStyle(StatusLabelStyle())
                 .font(.footnote.bold())
-                .foregroundStyle(session.trip.statusKind.color)
+                .foregroundStyle(status.kind.color)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
-                .background(session.trip.statusKind.lightColor, in: Capsule())
+                .background(status.kind.lightColor, in: Capsule())
         }
     }
 
@@ -63,7 +67,7 @@ struct ChildProfileView: View {
 
     private var reportAbsenceButton: some View {
         NavigationLink {
-            AbsenceReportView()
+            AbsenceReportView(preselectedChildId: childId)      // البلاغ لنفس الطفل
         } label: {
             Text("أبلغ عن غياب")
                 .font(.headline)
@@ -75,5 +79,5 @@ struct ChildProfileView: View {
 }
 
 #Preview {
-    NavigationStack { ChildProfileView() }.previewEnvironment()
+    NavigationStack { ChildProfileView(childId: "student_01") }.previewEnvironment()
 }

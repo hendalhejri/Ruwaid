@@ -2,28 +2,35 @@ import SwiftUI
 
 // الرئيسية لولي الأمر
 struct HomeView: View {
-    @EnvironmentObject private var session: LiveTripViewModel  // حالة الرحلة الحية
+    @EnvironmentObject private var session: LiveTripViewModel  // تنبيهات الحساسات (/trip)
+    @EnvironmentObject private var family: FamilyViewModel     // أطفال ولي الأمر الحقيقيين وأحداثهم
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HomeHeader(hasAlerts: session.hasParentAlerts)  // الترحيب والجرس
-                NavigationLink {
-                    ChildProfileView()
-                } label: {
-                    ChildStatusCard(child: MockData.child,
-                                    statusTitle: session.trip.statusTitle,
-                                    statusKind: session.trip.statusKind,
-                                    steps: session.tripSteps)
+                HomeHeader(parentName: family.parentName, hasAlerts: session.hasParentAlerts)  // الترحيب والجرس
+                if family.isLoading && family.childCards.isEmpty {
+                    ProgressView().frame(maxWidth: .infinity)          // أول تحميل للأطفال
                 }
-                .buttonStyle(.plain)
+                ForEach(family.childCards) { child in                  // نفس البطاقة لكل طفل
+                    NavigationLink {
+                        ChildProfileView(childId: child.id)
+                    } label: {
+                        let status = family.status(ofChild: child.id)
+                        ChildStatusCard(child: child,
+                                        statusTitle: status.title,
+                                        statusKind: status.kind,
+                                        steps: family.steps(ofChild: child.id))
+                    }
+                    .buttonStyle(.plain)
+                }
                 NavigationLink {
                     MapScreen()
                 } label: {
                     BusLocationCard()
                 }
                 .buttonStyle(.plain)
-                RecentActivitySection(alert: session.homeAlert, events: session.recentEvents)
+                RecentActivitySection(alert: session.homeAlert, events: family.recentEvents, leaderCallURL: family.leaderCallURL)
             }
             .padding(24)
         }
@@ -34,12 +41,13 @@ struct HomeView: View {
 
 // الترحيب وزر التنبيهات
 private struct HomeHeader: View {
+    let parentName: String                                      // اسم ولي الأمر من /data/parents
     let hasAlerts: Bool                                         // نقطة حمراء على الجرس
 
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("صباح الخير، \(MockData.parentName)")
+                Text("صباح الخير، \(parentName)")
                     .font(.title2.bold())
                     .foregroundStyle(Color.textPrimary)
                 Text(Date.now.arabicFullDay)
@@ -75,6 +83,7 @@ private struct HomeHeader: View {
 private struct RecentActivitySection: View {
     let alert: AttentionAlert?
     let events: [TripEvent]
+    let leaderCallURL: URL                                      // اتصال بقائد المركبة الحقيقي
 
     var body: some View {
         HStack {
@@ -85,7 +94,7 @@ private struct RecentActivitySection: View {
                 .font(.subheadline.bold())
         }
         if let alert {
-            AlertCard(alert: alert)
+            AlertCard(alert: alert, leaderCallURL: leaderCallURL)
         }
         if events.isEmpty {
             Text("لا توجد نشاطات بعد اليوم")

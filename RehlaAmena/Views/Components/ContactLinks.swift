@@ -7,9 +7,17 @@ enum ContactLinks {
     // رابط رسالة SMS
     static var messageLeader: URL { URL(string: Config.Contact.smsScheme + MockData.leaderPhone)! }
 
-    // رابط اتصال بأي رقم (ولي أمر من شاشة السائق)؛ nil لو الرقم ما يصلح كرابط
+    // رابط اتصال بأي رقم (ولي أمر من شاشة السائق، أو قائد المركبة)؛ nil لو الرقم ما يصلح كرابط
     static func call(_ phone: String) -> URL? {
-        let digits = phone.filter { $0.isNumber || $0 == "+" }   // نشيل المسافات والشرطات
-        return URL(string: Config.Contact.phoneCallScheme + digits)
+        URL(string: Config.Contact.phoneCallScheme + digitsOnly(phone))
+    }
+
+    // رابط رسالة SMS لأي رقم
+    static func message(_ phone: String) -> URL? {
+        URL(string: Config.Contact.smsScheme + digitsOnly(phone))
+    }
+
+    private static func digitsOnly(_ phone: String) -> String {
+        phone.filter { $0.isNumber || $0 == "+" }      // نشيل المسافات والشرطات
     }
 }

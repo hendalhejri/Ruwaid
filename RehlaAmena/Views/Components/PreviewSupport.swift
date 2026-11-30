@@ -5,6 +5,7 @@ extension View {
     func previewEnvironment() -> some View {
         self
             .environmentObject(LiveTripViewModel())            // مصدر الرحلة المشترك
+            .environmentObject(FamilyViewModel())              // أطفال ولي الأمر
             .environment(\.layoutDirection, .rightToLeft)      // من اليمين لليسار
             .environment(\.locale, .arabic)                    // عربي
     }

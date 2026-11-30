@@ -18,27 +18,21 @@ enum MockData {
     // ملخص السجل (كان مكتوب داخل HistoryView)
     static let historySummary = HistorySummary(completedTrips: "٨", absences: "١", alerts: "٠")
 
-    static let parentName = "أم سارة"
-    static let parentPhone = "٠٥٥ ١٢٣ ٤٥٦٧"
     static let leaderName = "محمد العتيبي"
     static let leaderPhone = "0551234567"
 
     static let child = Child(
+        id: "student_mock",
         name: "سارة أحمد",
         initial: "س",
         grade: "الصف الثالث الابتدائي",
+        shortGrade: "الصف الثالث",
         school: "مدرسة النور الابتدائية",
         bus: "رقم ١٢",
         card: "مفعّلة · ٤٨٢١",
         seat: "رقم ٧",
         pickup: "المنزل · ٦:٤٠ ص"
     )
-
-    static let yesterday: [TripEvent] = [
-        TripEvent(icon: "house.fill", title: "وصلت سارة البيت", detail: "وصلت بسلام", time: "١:٠٦ م", kind: .safe),
-        TripEvent(icon: "graduationcap", title: "وصلت سارة المدرسة", detail: "وصلت بسلام", time: "٧:١٠ ص", kind: .safe),
-        TripEvent(icon: "creditcard", title: "ركبت سارة الباص", detail: "مرّرت بطاقتها عند الباب", time: "٦:٤٠ ص", kind: .info)
-    ]
 
     static let alerts: [AttentionAlert] = [
         AttentionAlert(icon: "timer", title: "الباص متأخر قليلاً", detail: "يتوقع وصوله ٧:٢٥ ص بدل ٧:١٥ ص", actionTitle: "تابع على الخريطة", action: .map, kind: .warning),
@@ -90,12 +84,5 @@ enum MockData {
         AttentionAlert(icon: "person.fill", title: "ريم خالد ركبت ولم يتأكد جلوسها", detail: "باص ١٢ · أرسلنا تنبيهاً لقائد المركبة", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning),
         AttentionAlert(icon: "person.crop.circle", title: "لين محمد لم تركب الباص", detail: "باص ١٢ · تم إشعار ولي الأمر", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning),
         AttentionAlert(icon: "timer", title: "باص ٣ متأخر قليلاً", detail: "يتوقع وصوله ٧:٢٠ ص بدل ٧:١٠ ص", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning)
-    ]
-
-    static let quickMessages = [
-        "سارة ستتأخر ٥ دقائق",
-        "سارة لن تركب الباص اليوم",
-        "يرجى التأكد من جلوس سارة",
-        "سأستلم سارة بنفسي اليوم"
     ]
 }

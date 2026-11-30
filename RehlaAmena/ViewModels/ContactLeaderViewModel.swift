@@ -5,7 +5,6 @@ import Combine                                         // ObservableObject و @P
 @MainActor
 final class ContactLeaderViewModel: ObservableObject {
     @Published private(set) var sentMessage: String?   // آخر رسالة انرسلت (تظهر في التنبيه)
-    let quickMessages = MockData.quickMessages         // الرسائل الجاهزة
 
     private let tripService: TripRemoteService         // Firebase
     private let errorLogger: ErrorLogging              // الأخطاء للـ console فقط
@@ -27,14 +26,15 @@ final class ContactLeaderViewModel: ObservableObject {
         set { if !newValue { sentMessage = nil } }
     }
 
-    func send(_ text: String) {
+    // senderName: اسم ولي الأمر الحقيقي من FamilyViewModel
+    func send(_ text: String, senderName: String) {
         sentMessage = text                             // التنبيه يظهر فورًا (نفس السلوك القديم)
-        Task { await deliver(text) }                   // الإرسال في الخلفية
+        Task { await deliver(text, senderName: senderName) }   // الإرسال في الخلفية
     }
 
-    private func deliver(_ text: String) async {
+    private func deliver(_ text: String, senderName: String) async {
         do {
-            try await tripService.sendLeaderMessage(LeaderMessage(senderName: MockData.parentName, text: text))
+            try await tripService.sendLeaderMessage(LeaderMessage(senderName: senderName, text: text))
         } catch {
             errorLogger.log(error, context: "رسالة القائد")   // ما نغيّر الشاشة، نطبع بس
         }

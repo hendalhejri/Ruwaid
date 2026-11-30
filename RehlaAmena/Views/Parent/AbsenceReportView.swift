@@ -3,13 +3,23 @@ import SwiftUI
 // الإبلاغ عن غياب
 struct AbsenceReportView: View {
     @Environment(\.dismiss) private var dismiss                    // يقفل الشاشة بعد التأكيد
-    @EnvironmentObject private var session: LiveTripViewModel      // عشان الحالة تتغير في كل الشاشات
-    @StateObject private var viewModel = AbsenceReportViewModel()  // حالة النموذج
+    @EnvironmentObject private var family: FamilyViewModel         // الأطفال، والبلاغ يحدّث حالتهم في كل الشاشات
+    @StateObject private var viewModel: AbsenceReportViewModel     // حالة النموذج
+
+    // preselectedChildId: لو انفتح من ملف طفل معيّن
+    init(preselectedChildId: String? = nil) {
+        _viewModel = StateObject(wrappedValue: AbsenceReportViewModel(preselectedChildId: preselectedChildId))
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                childSummary
+                if family.childCards.count > 1 {
+                    Text("أي طفل؟").font(.headline)                 // اختيار الطفل لو عنده أكثر من طفل
+                    childOptionsList
+                } else if let child = family.childCards.first {
+                    childSummary(child)
+                }
                 Text("متى؟").font(.headline).padding(.top, 8)
                 Picker("اليوم", selection: $viewModel.selectedDay) {
                     Text("اليوم").tag(AbsenceReportViewModel.Day.today)
@@ -24,7 +34,7 @@ struct AbsenceReportView: View {
                     .inputTextStyle()                           // نص الحقل بألوان التطبيق
                     .cardStyle()
                 noticeLabel
-                PrimaryButton(title: "إرسال البلاغ") { viewModel.submit(using: session) }
+                PrimaryButton(title: "إرسال البلاغ") { viewModel.submit(using: family) }
                     .padding(.top, 8)
             }
             .padding(24)
@@ -39,13 +49,25 @@ struct AbsenceReportView: View {
         }
     }
 
-    // اسم الطفل وباصه
-    private var childSummary: some View {
+    // اختيار الطفل — نفس شكل خيارات "أي رحلة؟"
+    private var childOptionsList: some View {
+        VStack(spacing: 0) {
+            ForEach(family.childCards) { child in
+                SelectableRow(title: "\(child.name) · \(child.shortGrade)",
+                              isSelected: viewModel.isSelectedChild(child, among: family.childCards)) { viewModel.selectChild(child) }
+                if child.id != family.childCards.last?.id { Divider() }
+            }
+        }
+        .cardStyle(padding: 16)
+    }
+
+    // اسم الطفل وباصه (لو عنده طفل واحد)
+    private func childSummary(_ child: Child) -> some View {
         HStack(spacing: 12) {
-            InitialAvatar(initial: viewModel.child.initial, size: 40, color: .white, background: .brandPrimary)
+            InitialAvatar(initial: child.initial, size: 40, color: .white, background: .brandPrimary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(viewModel.child.name).font(.subheadline.bold())
-                Text("الصف الثالث · باص ١٢").font(.caption).foregroundStyle(Color.textSecondary)
+                Text(child.name).font(.subheadline.bold())
+                Text("\(child.shortGrade) · باص \(child.bus)").font(.caption).foregroundStyle(Color.textSecondary)
             }
         }
         .cardStyle(padding: 12)

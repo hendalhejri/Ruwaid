@@ -78,6 +78,7 @@ RehlaAmena/
 │
 ├── ViewModels/          الحالة والمنطق (@MainActor + ObservableObject)
 │   ├── LiveTripViewModel.swift (+Parent, +School)   مصدر الرحلة المشترك
+│   ├── FamilyViewModel.swift (+Presentation)          أطفال ولي الأمر الحقيقيين وحالتهم وأحداثهم وبلاغ الغياب
 │   ├── BusModeViewModel.swift · TripReplayViewModel.swift
 │   ├── AbsenceReportViewModel.swift · ContactLeaderViewModel.swift
 │   ├── NotificationsViewModel.swift      يربط الأحداث بالتنبيهات
@@ -96,10 +97,10 @@ RehlaAmena/
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
 
-RehlaAmenaTests/         اختبارات XCTest (٢٤ اختبار)
+RehlaAmenaTests/         اختبارات XCTest (٢٩ اختبار)
 ├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
 ├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
-└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift
+└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift
 
 ESP32/
 ├── Wokwi/               sketch.ino · diagram.json · libraries.txt (محاكاة الحساسات)
@@ -566,7 +567,8 @@ DriverSessionViewModel (كل ٣ ثواني)
 - **هوية المستخدم تجريبية:** ولي الأمر ثابت `parent_01`، والسائق يدخل برمز بدون كلمة مرور.
 - **التنبيهات محلية:** توصل والتطبيق مفتوح أو في الخلفية لفترة قصيرة بس (شوفي «خطة الترقية إلى Push» فوق).
 - **بيانات Geolife:** رحلة «إعادة رحلة حقيقية» مأخوذة من بيانات **Geolife (Microsoft Research) في بكين**، **للاختبار فقط**، عشان نجرب الخريطة بحركة GPS حقيقية. ما تمثل مسارات الرياض.
-- **شاشات ولي الأمر والمدرسة:** نصوصها من تصميم Sketch وبيانات تجريبية (`MockData`، مثل «سارة أحمد»). التنبيهات والغياب بس هي اللي مربوطة بالبيانات الحقيقية.
+- **شاشات ولي الأمر:** تعرض أطفال `parent_01` الحقيقيين من `/data` بنفس تصميم Sketch: الاسم، والصف، والمدرسة، واللوحة، وبطاقة UHF، والحي، والحالة من `status` وأحداث اليوم، والأفعال حسب جنس الطفل. وقائد المركبة هو سائق حافلة الطفل اليوم (أو البديل). ما فيه رقم مقعد في البيانات، فيظهر «غير محدد». الخريطة والسجل لسا تجريبية.
+- **لوحة المدرسة:** بيانات تجريبية (`MockData`).
 - **الوضع الداكن:** التطبيق مثبّت على الفاتح لأن التصميم ما فيه ألوان داكنة.
 - **Wokwi:** يمثّل قارئ UHF بأزرار، لأن المحاكي ما فيه قارئ UHF.
 

@@ -4,16 +4,17 @@ import SwiftUI
 struct SettingsView: View {
     let onLogout: () -> Void
     @StateObject private var viewModel = SettingsViewModel()
+    @EnvironmentObject private var family: FamilyViewModel      // ولي الأمر وأطفاله الحقيقيين
 
     var body: some View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    InitialAvatar(initial: "أ", size: 50, color: .white, background: .brandPrimary)
+                    InitialAvatar(initial: String(family.parentName.prefix(1)), size: 50, color: .white, background: .brandPrimary)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(MockData.parentName)
+                        Text(family.parentName)
                             .font(.headline)
-                        Text(MockData.parentPhone)
+                        Text(family.parentPhone)
                             .font(.subheadline)
                             .foregroundStyle(Color.textSecondary)
                     }
@@ -21,10 +22,12 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
             Section("أطفالي") {
-                NavigationLink {
-                    ChildProfileView()
-                } label: {
-                    Label("\(MockData.child.name) · الصف الثالث", systemImage: "person.fill")
+                ForEach(family.childCards) { child in                  // صف لكل طفل
+                    NavigationLink {
+                        ChildProfileView(childId: child.id)
+                    } label: {
+                        Label("\(child.name) · \(child.shortGrade)", systemImage: "person.fill")
+                    }
                 }
                 Label("إضافة طفل", systemImage: "plus")
                     .foregroundStyle(Color.brandPrimary)

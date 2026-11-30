@@ -4,6 +4,7 @@ import Foundation                                      // URLQueryItem
 protocol AbsenceRegistry {
     func submit(_ report: AbsenceReport) async throws                              // ولي الأمر يرسل بلاغ
     func fetchAbsenceUpdate(forBus busId: String) async throws -> AbsenceUpdate    // السائق: بلاغات حافلته + الجديد منها
+    func fetchAbsences(forStudents studentIds: Set<String>) async throws -> [IdentifiedAbsence]   // ولي الأمر: بلاغات أطفاله (للعرض)
 }
 
 // نتيجة فحص واحد لبلاغات حافلة
@@ -49,6 +50,10 @@ final class FirebaseAbsenceService: AbsenceRegistry {
         let busAbsences = try await fetchRecentAbsences().filter { $0.record.busId == busId }   // الفلترة هنا مو في الواجهة
         let newAbsences = newItemsFilter.newItems(from: busAbsences) { $0.record.createdAt }
         return AbsenceUpdate(recent: busAbsences, new: newAbsences)
+    }
+
+    func fetchAbsences(forStudents studentIds: Set<String>) async throws -> [IdentifiedAbsence] {
+        try await fetchRecentAbsences().filter { studentIds.contains($0.record.studentId) }   // أطفاله فقط
     }
 
     // آخر البلاغات مرتبة بالوقت (ترتيب بالمفتاح فما نحتاج .indexOn)

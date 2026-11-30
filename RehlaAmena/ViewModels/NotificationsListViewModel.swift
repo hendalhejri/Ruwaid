@@ -4,5 +4,4 @@ import Combine                                         // ObservableObject و @P
 @MainActor
 final class NotificationsListViewModel: ObservableObject {
     @Published var showsAttentionOnly = false          // "الكل" أو "يحتاج انتباهك"
-    let yesterdayEvents = MockData.yesterday           // نشاطات أمس
 }

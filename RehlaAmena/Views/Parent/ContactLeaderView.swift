@@ -3,6 +3,7 @@ import SwiftUI
 // التواصل مع قائد المركبة
 struct ContactLeaderView: View {
     @StateObject private var viewModel = ContactLeaderViewModel()
+    @EnvironmentObject private var family: FamilyViewModel      // القائد الحقيقي واسم ولي الأمر والطفل
 
     var body: some View {
         ScrollView {
@@ -29,10 +30,10 @@ struct ContactLeaderView: View {
 
     private var leaderHeader: some View {
         VStack(spacing: 8) {
-            InitialAvatar(initial: "م", size: 88)
-            Text(MockData.leaderName)
+            InitialAvatar(initial: family.leaderInitial, size: 88)
+            Text(family.leaderName)
                 .font(.title2.bold())
-            Text("قائد المركبة · باص رقم ١٢")
+            Text(family.leaderSubtitle)
                 .foregroundStyle(Color.textSecondary)
         }
     }
@@ -40,10 +41,10 @@ struct ContactLeaderView: View {
     // اتصال ورسالة SMS
     private var contactButtons: some View {
         HStack(spacing: 12) {
-            Link(destination: ContactLinks.callLeader) {
+            Link(destination: family.leaderCallURL) {
                 ContactButtonLabel(title: "اتصال", icon: "phone.fill", foreground: .white, background: .safe)
             }
-            Link(destination: ContactLinks.messageLeader) {
+            Link(destination: family.leaderMessageURL) {
                 ContactButtonLabel(title: "رسالة", icon: "message.fill", foreground: .brandPrimary, background: .brandLight)
             }
         }
@@ -56,8 +57,8 @@ struct ContactLeaderView: View {
             Text("اضغط على الرسالة لإرسالها مباشرة")
                 .font(.caption)
                 .foregroundStyle(Color.textSecondary)
-            ForEach(viewModel.quickMessages, id: \.self) { message in
-                QuickMessageRow(text: message) { viewModel.send(message) }
+            ForEach(family.quickMessages, id: \.self) { message in
+                QuickMessageRow(text: message) { viewModel.send(message, senderName: family.parentName) }
             }
         }
     }

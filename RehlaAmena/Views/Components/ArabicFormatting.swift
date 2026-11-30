@@ -10,6 +10,11 @@ extension Int {
 }
 
 extension Date {
+    // مثل: ٦:٤٢ ص (كانت مكتوبة داخل تنبيهات السائق، وصارت مشتركة مع ولي الأمر)
+    var arabicShortTime: String {
+        formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(.arabic))
+    }
+
     // مثل: الثلاثاء ٤ نوفمبر (كانت مكررة في شاشتين)
     var arabicFullDay: String {
         formatted(.dateTime.weekday(.wide).day().month(.wide).locale(.arabic))
