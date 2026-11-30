@@ -1,0 +1,3 @@
+# مكتبات مشروع Wokwi (مكتبة وحدة في كل سطر)
+# WiFi و HTTPClient و WiFiClientSecure مدمجة مع ESP32 فما تنكتب هنا
+HX711

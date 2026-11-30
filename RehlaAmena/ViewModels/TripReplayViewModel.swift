@@ -1,0 +1,149 @@
+import Foundation                                      // Date و Task
+import Combine                                         // ObservableObject و @Published
+
+// منطق "إعادة رحلة حقيقية": يقرأ نقاط CSV ويرسلها لـ Firebase بالترتيب كأن الباص يمشي الآن
+@MainActor
+final class TripReplayViewModel: ObservableObject {
+    @Published private(set) var points: [TripPoint] = []   // نقاط الرحلة
+    @Published private(set) var currentIndex = 0           // رقم النقطة الحالية
+    @Published private(set) var isRunning = false          // الإعادة شغالة؟
+    @Published var speedMultiplier = Config.TripReplay.defaultSpeedMultiplier   // التسريع (يتغير من الـ Picker)
+    @Published private(set) var sentCount = 0              // كم تحديث وصل Firebase
+    @Published private(set) var errorMessage: String?      // آخر خطأ
+
+    private let fileLoader: TripFileLoading            // قراءة الملف
+    private let tripService: TripRemoteService         // Firebase
+    private let distanceService: DistanceMeasuring     // حساب المسافة
+    private var replayTask: Task<Void, Never>?         // نحفظ المهمة عشان نقدر نوقفها
+
+    // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
+    convenience init() {
+        self.init(fileLoader: TripFileLoader(), tripService: FirebaseTripService(), distanceService: GeoDistanceService())
+    }
+
+    init(fileLoader: TripFileLoading,
+         tripService: TripRemoteService,
+         distanceService: DistanceMeasuring) {
+        self.fileLoader = fileLoader
+        self.tripService = tripService
+        self.distanceService = distanceService
+    }
+
+    // MARK: - نصوص وقيم الشاشة
+
+    // نسبة التقدم 0…1 (نتجنب القسمة على صفر)
+    var progress: Double {
+        points.count > 1 ? Double(currentIndex) / Double(points.count - 1) : 0
+    }
+
+    var positionText: String { "النقطة \(currentIndex + 1) من \(points.count)" }
+    var sentCountText: String { "تحديثات وصلت Firebase: \(sentCount)" }
+    var toggleButtonTitle: String { isRunning ? "إيقاف" : "تشغيل الرحلة" }
+    var canStart: Bool { !points.isEmpty }             // الزر يتعطل لو الملف ما انقرى
+    var speedOptions: [Double] { Config.TripReplay.speedMultiplierOptions }
+
+    // MARK: - التحكم
+
+    // يقرأ الملف ويرجع لبداية الرحلة
+    func loadTrip() {
+        do {
+            points = try fileLoader.loadTripPoints()
+            currentIndex = 0
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription  // رسالة TripFileError العربية
+        }
+    }
+
+    func toggleReplay() {
+        isRunning ? stop() : start()
+    }
+
+    func start() {
+        guard canStart, !isRunning else { return }     // ما فيه نقاط أو شغالة أصلًا
+        if hasReachedEnd { currentIndex = 0 }          // لو خلصت نبدأ من جديد
+        isRunning = true
+        replayTask = Task { await runReplay() }        // الحلقة في مهمة مستقلة
+    }
+
+    func stop() {
+        replayTask?.cancel()                           // نطلب من المهمة تتوقف
+        replayTask = nil
+        isRunning = false
+    }
+
+    private var hasReachedEnd: Bool { currentIndex >= points.count - 1 }
+
+    // MARK: - حلقة الإعادة
+
+    // تمشي على النقاط وترسلها
+    private func runReplay() async {
+        var lastSentPointTime: Date?                   // وقت آخر نقطة أرسلناها (بتوقيت الرحلة الأصلي)
+        while currentIndex < points.count, !Task.isCancelled {
+            let point = points[currentIndex]
+            if shouldSend(point, lastSentPointTime: lastSentPointTime) {
+                await send(point, speedKmh: speedKmh(at: currentIndex))
+                lastSentPointTime = point.time
+            }
+            if isLastPoint { break }                   // خلصت الرحلة
+            let didFinishWaiting = await sleep(seconds: delayBeforeNextPoint())
+            currentIndex += 1                          // ننتقل للنقطة اللي بعدها
+            if !didFinishWaiting { break }             // انلغت أثناء الانتظار
+        }
+        isRunning = false                              // انتهت أو توقفت
+    }
+
+    private var isLastPoint: Bool { currentIndex == points.count - 1 }
+
+    // نرسل لو أول نقطة أو آخر نقطة أو مر وقت كافي (بتوقيت الرحلة)
+    private func shouldSend(_ point: TripPoint, lastSentPointTime: Date?) -> Bool {
+        guard let lastSentPointTime, !isLastPoint else { return true }
+        return point.time.timeIntervalSince(lastSentPointTime) >= Config.TripReplay.sendInterval * speedMultiplier
+    }
+
+    // الفرق الحقيقي للنقطة الجاية ÷ التسريع، محصور بين الحد الأدنى والأعلى
+    private func delayBeforeNextPoint() -> TimeInterval {
+        let realGap = points[currentIndex + 1].time.timeIntervalSince(points[currentIndex].time)
+        let scaledGap = realGap / speedMultiplier
+        return min(max(scaledGap, Config.TripReplay.minimumStepDelay), Config.TripReplay.maximumStepDelay)
+    }
+
+    // ينتظر؛ يرجع false لو انلغت المهمة
+    private func sleep(seconds: TimeInterval) async -> Bool {
+        do {
+            try await Task.sleep(for: .seconds(seconds))
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    // السرعة عند النقطة من المسافة والزمن بينها وبين اللي قبلها
+    private func speedKmh(at index: Int) -> Double {
+        guard index > 0 else { return 0 }              // أول نقطة ما لها سابقة
+        let previous = points[index - 1]
+        let current = points[index]
+        let seconds = current.time.timeIntervalSince(previous.time)
+        guard seconds > 0 else { return 0 }            // نتجنب القسمة على صفر
+        let metersPerSecond = distanceService.distanceInMeters(from: previous, to: current) / seconds
+        return metersPerSecond * Config.Units.kmhPerMeterPerSecond
+    }
+
+    // MARK: - الإرسال
+
+    private func send(_ point: TripPoint, speedKmh: Double) async {
+        let factor = Config.TripReplay.speedRoundingFactor
+        let update = TripLocationUpdate(latitude: point.lat,
+                                        longitude: point.lng,
+                                        speedKmh: (speedKmh * factor).rounded() / factor,   // خانة عشرية وحدة
+                                        updatedAt: Date(),                                   // الوقت الآن (مو وقت ٢٠٠٨)
+                                        source: Config.TripReplay.replaySource)              // "geolife-replay"
+        do {
+            try await tripService.updateTripLocation(update)
+            sentCount += 1
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

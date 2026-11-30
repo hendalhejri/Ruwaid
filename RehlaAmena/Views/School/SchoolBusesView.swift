@@ -1,0 +1,53 @@
+import SwiftUI
+
+// الباصات وملخص اليوم
+struct SchoolBusesView: View {
+    @EnvironmentObject private var session: LiveTripViewModel
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(MockData.schoolName)
+                        .font(.title2.bold())
+                    Text("رحلة الذهاب · \(Date.now.arabicFullDay)")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.textSecondary)
+                }
+                daySummary
+                Text("الباصات")
+                    .font(.headline)
+                    .padding(.top, 4)
+                ForEach(MockData.buses) { bus in
+                    NavigationLink {
+                        BusDetailView(bus: bus)
+                    } label: {
+                        BusCard(bus: bus)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .foregroundStyle(Color.textPrimary)
+            .padding(24)
+        }
+        .background(Color.appBackground)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    // ملخص اليوم
+    private var daySummary: some View {
+        HStack {
+            SummaryItem(value: session.busCount.arabic, label: "باصات", color: .brandPrimary)
+            Divider()
+            SummaryItem(value: "\(session.studentsOnBoardCount.arabic) من \(session.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
+            Divider()
+            SummaryItem(value: session.schoolAlerts.count.arabic, label: "تحتاج انتباه", color: .warning)
+        }
+        .frame(height: 56)
+        .cardStyle()
+    }
+}
+
+#Preview {
+    NavigationStack { SchoolBusesView() }.previewEnvironment()
+}

@@ -1,0 +1,171 @@
+// =====================================================================
+// EventSimulatorView — شاشة مؤقتة للعرض: أحداث + غياب + تكليف سائق بديل
+// احذفيها (ومداخلها في الإعدادات) لما تجهز حساسات ESP32 وشاشة إدارة المدرسة
+// =====================================================================
+
+import SwiftUI
+
+struct EventSimulatorView: View {
+    @StateObject private var viewModel: EventSimulatorViewModel
+
+    // مين فتح الشاشة (ولي أمر أو سائق) يحدد خيارات الطفل
+    init(audience: SimulatorAudience) {
+        _viewModel = StateObject(wrappedValue: EventSimulatorViewModel(audience: audience))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                targetSection
+                ForEach(viewModel.eventTypes, id: \.self) { type in
+                    SimulatedEventButton(type: type, isDisabled: !viewModel.canSend) { viewModel.simulate(type) }
+                }
+                if viewModel.canReportAbsence { absenceButton }
+                SimulatorStatus(status: viewModel.statusMessage, error: viewModel.errorMessage)
+                Divider().padding(.vertical, 8)
+                SubstituteAssignmentSection()          // يمثّل إدارة المدرسة
+            }
+            .padding(24)
+        }
+        .background(Color.appBackground)
+        .navigationTitle("محاكاة الأحداث")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { viewModel.loadTargets() }
+    }
+
+    // اختيار الطفل: داخل صلاحيتك (يوصلك تنبيه) أو خارجها (اختبار: ما يوصل)
+    private var targetSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("الحدث لمين؟")
+                .font(.headline)
+                .foregroundStyle(Color.textPrimary)
+            if let note = viewModel.missingBusNote { InfoNoticeCard(message: note) }
+            VStack(spacing: 0) {
+                ForEach(viewModel.targets) { target in
+                    SelectableRow(title: target.title, isSelected: viewModel.selectedTargetId == target.id) {
+                        viewModel.selectedTargetId = target.id
+                    }
+                    if target.id != viewModel.targets.last?.id { Divider() }
+                }
+            }
+            .cardStyle(padding: 16)
+            if let hint = viewModel.selectedTarget?.hint {
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(Color.textSecondary)
+            }
+        }
+    }
+
+    // "ولي أمر سجّل غياب" — للسائق فقط
+    private var absenceButton: some View {
+        Button(action: viewModel.reportAbsence) {
+            HStack(spacing: 12) {
+                IconCircle(systemName: "person.crop.circle.badge.xmark", color: .warning, background: .warningLight)
+                Text("ولي أمر سجّل غياب")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Color.textPrimary)
+                Spacer()
+                Image(systemName: "paperplane.fill")
+                    .foregroundStyle(Color.brandPrimary)
+            }
+            .cardStyle(padding: 12)
+        }
+        .disabled(!viewModel.canSend)
+    }
+}
+
+// قسم تكليف السائق البديل (إدارة المدرسة)
+private struct SubstituteAssignmentSection: View {
+    @StateObject private var viewModel = SubstituteAssignmentViewModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("تكليف سائق بديل")
+                .font(.headline)
+                .foregroundStyle(Color.textPrimary)
+            Text("يمثّل شاشة إدارة المدرسة في النموذج الأولي")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+            busPicker
+            Picker("المدة", selection: $viewModel.duration) {
+                ForEach(SubstituteAssignmentViewModel.Duration.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(viewModel.currentAssignmentText)
+                .font(.footnote)
+                .foregroundStyle(Color.textSecondary)
+            HStack(spacing: 12) {
+                PrimaryButton(title: viewModel.assignButtonTitle, action: viewModel.assign)
+                    .disabled(!viewModel.canAssign)
+                    .opacity(viewModel.canAssign ? 1 : 0.5)
+                Button("إلغاء التكليف", role: .destructive, action: viewModel.cancel)
+                    .font(.headline)
+                    .disabled(!viewModel.canCancel)
+            }
+            SimulatorStatus(status: viewModel.statusMessage, error: viewModel.errorMessage)
+        }
+        .onAppear { viewModel.load() }
+    }
+
+    // اختيار الحافلة
+    private var busPicker: some View {
+        VStack(spacing: 0) {
+            ForEach(viewModel.buses, id: \.id) { bus in
+                SelectableRow(title: viewModel.busLabel(for: bus), isSelected: viewModel.selectedBusId == bus.id) {
+                    viewModel.selectedBusId = bus.id
+                }
+                if bus.id != viewModel.buses.last?.id { Divider() }
+            }
+        }
+        .cardStyle(padding: 16)
+    }
+}
+
+// زر حدث واحد
+private struct SimulatedEventButton: View {
+    let type: TripEventType
+    let isDisabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                IconCircle(systemName: type.simulatorIcon,
+                           color: type.isUrgent ? .danger : .brandPrimary,          // العاجل بالأحمر
+                           background: type.isUrgent ? .dangerLight : .brandLight)
+                Text(type.simulatorTitle)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(Color.textPrimary)
+                Spacer()
+                Image(systemName: "paperplane.fill")
+                    .foregroundStyle(Color.brandPrimary)
+            }
+            .cardStyle(padding: 12)
+        }
+        .disabled(isDisabled)                          // ما نرسل حدثين مع بعض
+    }
+}
+
+// نتيجة آخر عملية
+private struct SimulatorStatus: View {
+    let status: String?
+    let error: String?
+
+    var body: some View {
+        if let error {
+            Text(error)
+                .foregroundStyle(Color.danger)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+        } else if let status {
+            Label(status, systemImage: "checkmark.circle.fill")
+                .font(.footnote)
+                .foregroundStyle(Color.safe)
+        }
+    }
+}
+
+#Preview {
+    NavigationStack { EventSimulatorView(audience: .parent) }.previewEnvironment()
+}

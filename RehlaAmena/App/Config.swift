@@ -1,0 +1,174 @@
+import Foundation                                      // نحتاجه لـ URL و TimeInterval
+
+// كل الثوابت في مكان واحد — ما فيه رقم أو نص "سحري" داخل المنطق
+enum Config {
+
+    // إعدادات Firebase Realtime Database
+    enum Firebase {
+        // رابط قاعدة البيانات؛ لو تركناه فاضي يشتغل التطبيق بالبيانات التجريبية
+        static let baseURL = "https://safe-daily-journey-default-rtdb.asia-southeast1.firebasedatabase.app"
+        static let tripPath = "/trip.json"             // حالة الرحلة: يقرأها ولي الأمر ويكتب فيها الباص
+        static let absencesPath = "/absences.json"     // بلاغات الغياب
+        static let messagesPath = "/messages.json"     // رسائل ولي الأمر لقائد المركبة
+        static let eventsPath = "/events.json"         // أحداث الرحلة (ركب، وصل، نزل...) اللي تولّد التنبيهات
+        static let studentsPath = "/data/students"     // بيانات الطلاب: /data/students/{studentId}.json
+        static let driversPath = "/data/drivers"       // بيانات السائقين: /data/drivers/{driverId}.json
+        static let busesPath = "/data/buses"           // بيانات الحافلات: /data/buses/{busId}.json
+        static let parentsPath = "/data/parents"       // بيانات أولياء الأمور: /data/parents/{parentId}.json
+        static let stopsPath = "/data/stops"           // نقاط التوقف: /data/stops/{stopId} فيها name
+        static let schoolsPath = "/data/schools"       // المدارس: /data/schools/{schoolId} فيها name
+        static let jsonSuffix = ".json"                // كل مسار في REST API لازم ينتهي بـ .json
+        static let serverTimestamp = [".sv": "timestamp"]  // Firebase يحط وقت الخادم بالملي ثانية بدل هذي القيمة
+
+        static var isConfigured: Bool { !baseURL.isEmpty }   // هل فيه رابط مضبوط؟
+    }
+
+    // إعدادات طلبات HTTP
+    enum HTTP {
+        static let successStatusCode = 200             // Firebase يرد 200 لما ينجح الطلب
+        static let contentTypeHeader = "Content-Type"  // اسم الترويسة اللي توضح نوع المحتوى
+        static let jsonContentType = "application/json" // نوع المحتوى: JSON
+    }
+
+    // تحديث حالة الرحلة من Firebase
+    enum Polling {
+        static let tripRefreshInterval: Duration = .seconds(3)   // نقرأ الحالة كل ٣ ثواني
+        static let eventsRefreshInterval: Duration = .seconds(3) // نفحص الأحداث الجديدة كل ٣ ثواني
+        static let driverRefreshInterval: Duration = .seconds(3) // السائق يفحص الغياب والأحداث كل ٣ ثواني
+    }
+
+    // وضع الباص (الجوال يرسل موقعه الحقيقي)
+    enum BusMode {
+        static let minimumSendInterval: TimeInterval = 3   // أقل مدة بين إرسالين (ثواني) عشان ما نغرق Firebase
+        static let distanceFilterMeters: Double = 5        // ما نستقبل موقع جديد إلا لو تحرك الجوال ٥ أمتار
+        static let locationSource = "bus-gps"              // علامة إن الموقع من باص حي
+        static let coordinateFormat = "%.5f , %.5f"        // عرض الإحداثيات بخمس خانات عشرية
+    }
+
+    // إعادة تشغيل رحلة حقيقية من ملف CSV
+    enum TripReplay {
+        static let fileName = "demo_bus_trip"              // اسم ملف الرحلة داخل التطبيق
+        static let fileExtension = "csv"                   // امتداده
+        static let csvColumnCount = 3                      // كل سطر: time,lat,lng
+        static let sendInterval: TimeInterval = 2          // نرسل نقطة كل ثانيتين تقريبًا (بتوقيت العرض)
+        static let defaultSpeedMultiplier: Double = 5      // التسريع الافتراضي ×5
+        static let speedMultiplierOptions: [Double] = [1, 5, 20]   // ×1 ≈ ٢٤ دقيقة، ×5 ≈ ٥ دقايق، ×20 ≈ دقيقة وربع
+        static let minimumStepDelay: TimeInterval = 0.05   // أقل انتظار بين نقطتين
+        static let maximumStepDelay: TimeInterval = 5      // أكثر انتظار، عشان ما تعلق الرحلة لو فيه فجوة كبيرة
+        static let replaySource = "geolife-replay"         // علامة إن هذي رحلة معادة مو باص حي
+        static let speedRoundingFactor: Double = 10        // نقرّب السرعة لخانة عشرية وحدة
+    }
+
+    // أحداث الرحلة والتنبيهات المحلية
+    enum Events {
+        static let recentFetchLimit = 50                   // نقرأ آخر ٥٠ حدث فقط في كل فحص (ما نحمّل التاريخ كامل)
+        static let orderByKeyValue = "\"$key\""            // ترتيب بالمفتاح: ما يحتاج .indexOn في قواعد Firebase
+        static let parentCursorKey = "events.lastSeenTimestamp"        // آخر حدث شافه ولي الأمر (نفس المفتاح القديم عشان ما يتكرر شي)
+        static let driverCursorKey = "events.driver.lastSeenTimestamp" // آخر حدث شافه السائق (منفصل عن ولي الأمر على نفس الجهاز)
+    }
+
+    // بلاغات الغياب
+    enum Absences {
+        static let recentFetchLimit = 100                  // نقرأ آخر ١٠٠ بلاغ في كل فحص
+        static let driverCursorKey = "absences.driver.lastSeenTimestamp"   // آخر بلاغ شافه السائق
+        static let dateFormat = "yyyy-MM-dd"               // صيغة حقل date مثل 2026-11-29
+        static let dateLocaleIdentifier = "en_US_POSIX"    // أرقام إنجليزية ثابتة مهما كانت لغة الجوال
+    }
+
+    enum Notifications {
+        static let title = "رحلة آمنة"                     // عنوان كل تنبيه (اسم التطبيق)
+    }
+
+    // قيم تظهر في نسخة التطوير (DEBUG) فقط
+    enum Debug {
+        static let sampleDriverCodes = ["1001", "1002", "1003", "1004 (بديل)"]   // رموز السائقين التجريبية (1004 = البديل)
+    }
+
+    // السائق البديل
+    enum Substitute {
+        static let oneDayLength = 0                        // يوم واحد: من اليوم إلى اليوم
+        static let oneWeekLength = 6                       // أسبوع: من اليوم إلى بعد ٦ أيام
+    }
+
+    // تحويل الوحدات
+    enum Units {
+        static let kmhPerMeterPerSecond = 3.6              // م/ث × 3.6 = كم/س
+        static let millisecondsPerSecond = 1000.0          // أوقات Firebase بالملي ثانية
+    }
+
+    // حدود العرض في الشاشات
+    enum Display {
+        static let homeRecentEventsLimit = 2               // كم نشاط يظهر في الرئيسية
+        static let notificationsTodayAlertsLimit = 1       // كم تنبيه يظهر في قسم "اليوم"
+        static let driverHomeAlertsLimit = 3               // كم تنبيه يظهر في رئيسية السائق
+    }
+
+    // روابط الاتصال
+    enum Contact {
+        static let phoneCallScheme = "tel:"                // يفتح الاتصال
+        static let smsScheme = "sms:"                      // يفتح الرسائل
+    }
+}
+
+// أسماء حقول /trip في Firebase — نفس أسماء خصائص LiveTrip
+enum TripField {
+    static let lat = "lat"                                 // خط العرض
+    static let lng = "lng"                                 // خط الطول
+    static let speedKmh = "speedKmh"                       // السرعة كم/س
+    static let updatedAt = "updatedAt"                     // وقت آخر تحديث ISO8601
+    static let source = "source"                           // مصدر الموقع
+    static let absent = "absent"                           // الطالب غائب اليوم
+}
+
+// أسماء حقول الحدث في /events/{eventId}
+enum TripEventField {
+    static let type = "type"                               // نوع الحدث (TripEventType)
+    static let studentId = "studentId"                     // الطالب
+    static let busId = "busId"                             // الحافلة
+    static let stopId = "stopId"                           // المحطة
+    static let timestamp = "timestamp"                     // وقت الحدث بالملي ثانية منذ ١٩٧٠
+}
+
+// أسماء حقول الطالب في /data/students/{studentId}
+enum StudentField {
+    static let name = "name"                               // اسم الطفل اللي يظهر في التنبيه
+    static let parentId = "parentId"                       // ولي الأمر صاحب الطفل
+    static let busId = "busId"                             // حافلته
+    static let stopId = "stopId"                           // محطته
+    static let grade = "grade"                             // صفه
+    static let stopName = "stopName"                       // اسم نقطة التوقف المعروض للسائق
+}
+
+// أسماء حقول بلاغ الغياب في /absences/{absenceId}
+enum AbsenceField {
+    static let studentId = "studentId"                     // الطالب الغائب
+    static let busId = "busId"                             // حافلته (عشان السائق يفلتر بلاغات حافلته)
+    static let date = "date"                               // يوم الغياب yyyy-MM-dd
+    static let reason = "reason"                           // السبب (اختياري، ما ينكتب لو فاضي)
+    static let trip = "trip"                               // أي رحلة (ذهاب/عودة) — حقل إضافي من نموذج البلاغ
+    static let createdAt = "createdAt"                     // وقت البلاغ بالملي ثانية (وقت الخادم)
+}
+
+// أسماء حقول الحافلة في /data/buses/{busId}
+enum BusField {
+    static let substitute = "substitute"                   // تكليف السائق البديل {driverId, from, to}
+}
+
+// أسماء حقول التكليف في /data/buses/{busId}/substitute — القيم الفاضية "" تعني ما فيه بديل
+enum SubstituteField {
+    static let driverId = "driverId"                       // السائق البديل
+    static let from = "from"                               // من يوم yyyy-MM-dd
+    static let to = "to"                                   // إلى يوم yyyy-MM-dd (شامل)
+}
+
+// أسماء حقول ولي الأمر في /data/parents/{parentId}
+enum ParentField {
+    static let name = "name"                               // اسم ولي الأمر
+    static let phone = "phone"                             // جواله (للاتصال من شاشة السائق)
+}
+
+// أسماء حقول الرسالة في /messages
+enum MessageField {
+    static let from = "from"                               // اسم المرسل
+    static let text = "text"                               // نص الرسالة
+}

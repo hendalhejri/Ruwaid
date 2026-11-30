@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "author": "Rehla Amena",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+
+    { "type": "wokwi-pir-motion-sensor", "id": "pirOuter", "top": -190, "left": -300, "attrs": { "delayTime": "2", "inhibitTime": "0.5" } },
+    { "type": "wokwi-pir-motion-sensor", "id": "pirInner", "top": -190, "left": -160, "attrs": { "delayTime": "2", "inhibitTime": "0.5" } },
+
+    { "type": "wokwi-pushbutton", "id": "btnStudent1", "top": 20, "left": -300, "attrs": { "color": "blue", "label": "UHF: سلمان", "key": "1" } },
+    { "type": "wokwi-pushbutton", "id": "btnStudent2", "top": 90, "left": -300, "attrs": { "color": "green", "label": "UHF: دانة", "key": "2" } },
+    { "type": "wokwi-pushbutton", "id": "btnStudent3", "top": 160, "left": -300, "attrs": { "color": "yellow", "label": "UHF: لمى", "key": "3" } },
+    { "type": "wokwi-pushbutton", "id": "btnEndTrip", "top": 250, "left": -300, "attrs": { "color": "red", "label": "إنهاء الرحلة", "key": "e" } },
+
+    { "type": "wokwi-slide-switch", "id": "swPhase", "top": -120, "left": 200, "attrs": { "value": "" } },
+
+    { "type": "wokwi-hx711", "id": "scale", "top": 40, "left": 220, "attrs": { "type": "50kg" } },
+
+    { "type": "wokwi-led", "id": "ledAlarm", "top": 200, "left": 230, "attrs": { "color": "red", "label": "إنذار" } },
+    { "type": "wokwi-buzzer", "id": "buzzer", "top": 190, "left": 300, "attrs": { "volume": "0.3" } }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "pirOuter:VCC", "esp:5V", "red", [] ],
+    [ "pirOuter:GND", "esp:GND.1", "black", [] ],
+    [ "pirOuter:OUT", "esp:34", "orange", [] ],
+    [ "pirInner:VCC", "esp:5V", "red", [] ],
+    [ "pirInner:GND", "esp:GND.1", "black", [] ],
+    [ "pirInner:OUT", "esp:35", "purple", [] ],
+
+    [ "btnStudent1:1.l", "esp:25", "blue", [] ],
+    [ "btnStudent1:2.l", "esp:GND.1", "black", [] ],
+    [ "btnStudent2:1.l", "esp:26", "green", [] ],
+    [ "btnStudent2:2.l", "esp:GND.1", "black", [] ],
+    [ "btnStudent3:1.l", "esp:27", "gold", [] ],
+    [ "btnStudent3:2.l", "esp:GND.1", "black", [] ],
+    [ "btnEndTrip:1.l", "esp:14", "red", [] ],
+    [ "btnEndTrip:2.l", "esp:GND.1", "black", [] ],
+
+    [ "swPhase:2", "esp:13", "cyan", [] ],
+    [ "swPhase:1", "esp:GND.2", "black", [] ],
+
+    [ "scale:VCC", "esp:5V", "red", [] ],
+    [ "scale:GND", "esp:GND.2", "black", [] ],
+    [ "scale:DT", "esp:16", "green", [] ],
+    [ "scale:SCK", "esp:4", "blue", [] ],
+
+    [ "ledAlarm:A", "esp:23", "red", [] ],
+    [ "ledAlarm:C", "esp:GND.2", "black", [] ],
+    [ "buzzer:2", "esp:22", "red", [] ],
+    [ "buzzer:1", "esp:GND.2", "black", [] ]
+  ],
+  "dependencies": {}
+}

@@ -1,0 +1,6 @@
+# مخرجات Xcode وملفات المستخدم
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
