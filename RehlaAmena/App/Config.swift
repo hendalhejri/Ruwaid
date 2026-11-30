@@ -17,6 +17,9 @@ enum Config {
         static let parentsPath = "/data/parents"       // بيانات أولياء الأمور: /data/parents/{parentId}.json
         static let stopsPath = "/data/stops"           // نقاط التوقف: /data/stops/{stopId} فيها name
         static let schoolsPath = "/data/schools"       // المدارس: /data/schools/{schoolId} فيها name
+        static let checkpointsPath = "/checkpoints.json"   // مرور الطلاب عند نقاط التفتيش
+        static let busStatePath = "/busState"          // حالة الحافلة الحية: /busState/{busId}.json (وزن المقاعد)
+        static let eventsCollectionPath = "/events"    // لمسارات حدث محدد: /events/{id}.json
         static let jsonSuffix = ".json"                // كل مسار في REST API لازم ينتهي بـ .json
         static let serverTimestamp = [".sv": "timestamp"]  // Firebase يحط وقت الخادم بالملي ثانية بدل هذي القيمة
 
@@ -26,6 +29,9 @@ enum Config {
     // إعدادات طلبات HTTP
     enum HTTP {
         static let successStatusCode = 200             // Firebase يرد 200 لما ينجح الطلب
+        static let preconditionFailedStatusCode = 412  // الكتابة المشروطة فشلت = المسار موجود من قبل
+        static let ifMatchHeader = "if-match"          // ترويسة الكتابة المشروطة
+        static let nullETag = "null_etag"              // "اكتب بس لو المسار فاضي"
         static let contentTypeHeader = "Content-Type"  // اسم الترويسة اللي توضح نوع المحتوى
         static let jsonContentType = "application/json" // نوع المحتوى: JSON
     }
@@ -148,6 +154,33 @@ enum TripEventField {
     static let busId = "busId"                             // الحافلة
     static let stopId = "stopId"                           // المحطة
     static let timestamp = "timestamp"                     // وقت الحدث بالملي ثانية منذ ١٩٧٠
+}
+
+// أسماء حقول المرور في /checkpoints/{autoId}
+enum CheckpointField {
+    static let studentId = "studentId"                     // الطالب
+    static let checkpoint = "checkpoint"                   // busDoor | schoolGate
+    static let direction = "direction"                     // in | out
+    static let busId = "busId"                             // الحافلة
+    static let schoolId = "schoolId"                       // المدرسة
+    static let timestamp = "timestamp"                     // وقت الخادم بالملي ثانية
+}
+
+// حقول إضافية في /events (فوق TripEventField)
+enum ExtraEventField {
+    static let checkpoint = "checkpoint"                   // النقطة (للقراءة غير المتوقعة)
+    static let causeEventId = "causeEventId"               // الحدث الأصلي (للتصعيد والمهل)
+    static let resolvedAt = "resolvedAt"                   // متى تحقق السائق
+}
+
+// حالة الطالب في /data/students/{id}
+enum StudentStatusField {
+    static let status = "status"                           // مكان الطالب (نسخة للعرض و ESP32)
+}
+
+// حالة الحافلة في /busState/{busId}
+enum BusStateField {
+    static let seatWeightKg = "seatWeightKg"               // مجموع وزن المقاعد
 }
 
 // أسماء حقول بلاغ الغياب في /absences/{absenceId}

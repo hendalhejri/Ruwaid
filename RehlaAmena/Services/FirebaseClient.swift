@@ -13,6 +13,7 @@ enum HTTPMethod: String {
 protocol FirebaseRequesting {
     func get<Value: Decodable>(_ type: Value.Type, path: String, query: [URLQueryItem]) async throws -> Value   // قراءة + تحويل
     func send(_ body: [String: Any], to path: String, method: HTTPMethod) async throws                       // كتابة JSON
+    func createIfAbsent(_ body: [String: Any], at path: String) async throws -> Bool                         // true = انكتب، false = موجود من قبل
 }
 
 // التنفيذ الحقيقي فوق URLSession
@@ -38,6 +39,20 @@ final class FirebaseClient: FirebaseRequesting {
         request.setValue(Config.HTTP.jsonContentType, forHTTPHeaderField: Config.HTTP.contentTypeHeader) // المحتوى JSON
         request.httpBody = try encode(body)                                     // القاموس → بايتات
         _ = try await perform(request)                                          // نرسل؛ ما نحتاج الرد
+    }
+
+    // كتابة مشروطة: PUT مع if-match: null_etag ينجح بس لو المسار فاضي — فلو جهازين كتبوا نفس التنبيه ما يتكرر
+    func createIfAbsent(_ body: [String: Any], at path: String) async throws -> Bool {
+        var request = try makeRequest(path: path, method: .put, query: [])
+        request.setValue(Config.HTTP.jsonContentType, forHTTPHeaderField: Config.HTTP.contentTypeHeader)
+        request.setValue(Config.HTTP.nullETag, forHTTPHeaderField: Config.HTTP.ifMatchHeader)
+        request.httpBody = try encode(body)
+        do {
+            _ = try await perform(request)
+            return true                                                         // انكتب
+        } catch TripServiceError.unexpectedStatus(let code) where code == Config.HTTP.preconditionFailedStatusCode {
+            return false                                                        // جهاز ثاني كتبه قبلنا — مو خطأ
+        }
     }
 
     // MARK: - أدوات داخلية

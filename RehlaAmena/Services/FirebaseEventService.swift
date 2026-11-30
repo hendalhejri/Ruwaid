@@ -16,6 +16,9 @@ struct TripEventUpdate {
 // يكتب حدث جديد في /events (تستخدمه شاشة المحاكاة، ولاحقًا ESP32 يكتب مباشرة)
 protocol TripEventPublishing {
     func publish(_ type: TripEventType, studentId: String, busId: String, stopId: String) async throws
+    func publishAnomaly(studentId: String, busId: String, checkpoint: CheckpointKind) async throws   // قراءة غير متوقعة
+    func createDerived(_ alert: DueAlert) async throws -> Bool          // تنبيه مهلة/تصعيد بمفتاح ثابت (مرة وحدة)
+    func resolve(eventId: String) async throws                          // السائق تحقق من الحافلة
 }
 
 // التنفيذ فوق Firebase REST
@@ -73,5 +76,32 @@ final class FirebaseEventService: TripEventFeed, TripEventPublishing {
             TripEventField.timestamp: Config.Firebase.serverTimestamp      // وقت الخادم (ما نعتمد على ساعة الجوال)
         ]
         try await client.send(body, to: Config.Firebase.eventsPath, method: .post)   // POST: مفتاح جديد لكل حدث
+    }
+
+    func publishAnomaly(studentId: String, busId: String, checkpoint: CheckpointKind) async throws {
+        let body: [String: Any] = [
+            TripEventField.type: TripEventType.anomaly.rawValue,
+            TripEventField.studentId: studentId,
+            TripEventField.busId: busId,
+            ExtraEventField.checkpoint: checkpoint.rawValue,               // وين صارت القراءة
+            TripEventField.timestamp: Config.Firebase.serverTimestamp
+        ]
+        try await client.send(body, to: Config.Firebase.eventsPath, method: .post)
+    }
+
+    func createDerived(_ alert: DueAlert) async throws -> Bool {
+        var body: [String: Any] = [
+            TripEventField.type: alert.type.rawValue,
+            TripEventField.studentId: alert.studentId,
+            TripEventField.timestamp: Config.Firebase.serverTimestamp
+        ]
+        if let busId = alert.busId { body[TripEventField.busId] = busId }
+        if let cause = alert.causeEventId { body[ExtraEventField.causeEventId] = cause }
+        return try await client.createIfAbsent(body, at: FirebasePath.item(alert.eventId, in: Config.Firebase.eventsCollectionPath))
+    }
+
+    func resolve(eventId: String) async throws {
+        try await client.send([ExtraEventField.resolvedAt: Config.Firebase.serverTimestamp],
+                              to: FirebasePath.item(eventId, in: Config.Firebase.eventsCollectionPath), method: .patch)
     }
 }
