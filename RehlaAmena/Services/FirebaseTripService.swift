@@ -4,7 +4,6 @@ import Foundation                                      // ISO8601DateFormatter
 protocol TripRemoteService {
     func fetchTrip() async throws -> LiveTrip                          // يقرأ حالة الرحلة
     func updateTripLocation(_ update: TripLocationUpdate) async throws // يكتب موقع الباص
-    func markTripAbsent() async throws                                 // يعلّم الطالب غائب
     func sendLeaderMessage(_ message: LeaderMessage) async throws      // يرسل رسالة للقائد
 }
 
@@ -36,10 +35,6 @@ final class FirebaseTripService: TripRemoteService {
             TripField.source: update.source                                  // المصدر
         ]
         try await client.send(body, to: Config.Firebase.tripPath, method: .patch)   // PATCH: ما يمسح باقي حقول الرحلة
-    }
-
-    func markTripAbsent() async throws {
-        try await client.send([TripField.absent: true], to: Config.Firebase.tripPath, method: .patch)
     }
 
     func sendLeaderMessage(_ message: LeaderMessage) async throws {

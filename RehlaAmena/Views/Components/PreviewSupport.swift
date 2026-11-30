@@ -6,7 +6,7 @@ extension View {
         self
             .environmentObject(LiveTripViewModel())            // مصدر الرحلة المشترك
             .environmentObject(FamilyViewModel())              // أطفال ولي الأمر
-            .environmentObject(SchoolAlertsViewModel())        // تنبيهات المدرسة
+            .environmentObject(SchoolDashboardViewModel())     // لوحة المدرسة
             .environment(\.layoutDirection, .rightToLeft)      // من اليمين لليسار
             .environment(\.locale, .arabic)                    // عربي
     }

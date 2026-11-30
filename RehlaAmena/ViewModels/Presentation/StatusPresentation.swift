@@ -1,27 +1,5 @@
 // نصوص الحالات وأنواعها — منطق عرض، فمكانه طبقة الـ ViewModels مو الـ Models
 
-extension StudentStatus {
-    // نص حالة الطالب في قوائم المدرسة
-    var title: String {
-        switch self {
-        case .seated: "جالس في المقعد"
-        case .boarded: "ركب، بانتظار تأكيد الجلوس"
-        case .notBoarded: "لم يركب بعد"
-        case .absent: "غائب بإبلاغ مسبق"
-        case .arrived: "وصل المدرسة"
-        }
-    }
-
-    // نوعها (يحدد اللون)
-    var kind: EventKind {
-        switch self {
-        case .seated, .arrived: .safe
-        case .boarded, .notBoarded: .warning
-        case .absent: .info
-        }
-    }
-}
-
 extension TripStatus {
     // أيقونة الرحلة في السجل
     var iconName: String {

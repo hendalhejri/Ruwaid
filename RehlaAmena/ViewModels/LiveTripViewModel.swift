@@ -5,7 +5,7 @@ import Combine                                         // ObservableObject و @P
 // يقرأ من Firebase كل ٣ ثواني، والشاشات تقرأ منه عن طريق @EnvironmentObject
 @MainActor
 final class LiveTripViewModel: ObservableObject {
-    @Published var trip = MockData.liveTrip            // نبدأ بالبيانات التجريبية لين توصل قراءة حقيقية
+    @Published var trip = LiveTrip()                   // موقع الحافلة (فاضي لين توصل قراءة حقيقية = موقع تجريبي في الخريطة)
     @Published private(set) var isLive = false         // صار true لما توصل أول قراءة — محجوز لحساسات ESP32 لاحقًا
     @Published private(set) var lastError: TripServiceError?   // آخر خطأ؛ ما ينعرض في الشاشات، يطبع في الـ console
 

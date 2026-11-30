@@ -1,18 +1,7 @@
 import Foundation                                      // الأنواع الأساسية
 
-// حالة /trip للوحة المدرسة وموقع الباص للخريطة (بيانات الأطفال والتنبيهات صارت في FamilyViewModel)
+// موقع الباص للخريطة من /trip (بيانات الأطفال والتنبيهات صارت في FamilyViewModel ونقاط التفتيش)
 extension LiveTripViewModel {
-
-    // MARK: - الحالة
-
-    // حالة الطالب الحالية (الأولوية: غياب ← وصول ← جلوس ← ركوب)
-    var studentStatus: StudentStatus {
-        if trip.absent == true { return .absent }
-        if trip.arrived { return .arrived }
-        if trip.seated { return .seated }
-        if trip.boarded { return .boarded }
-        return .notBoarded
-    }
 
     // MARK: - الخريطة
 

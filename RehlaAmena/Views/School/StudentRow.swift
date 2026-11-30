@@ -1,6 +1,6 @@
 import SwiftUI
 
-// صف طالب مع حالته
+// صف طالب مع مكانه الحالي
 struct StudentRow: View {
     let student: Student
 
@@ -16,12 +16,12 @@ struct StudentRow: View {
                     .foregroundStyle(Color.textSecondary)
             }
             Spacer()
-            Text(student.status.title)
+            Text(student.statusTitle)
                 .font(.caption2.bold())
-                .foregroundStyle(student.status.kind.color)
+                .foregroundStyle(student.statusKind.color)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
-                .background(student.status.kind.lightColor, in: Capsule())
+                .background(student.statusKind.lightColor, in: Capsule())
         }
         .cardStyle(padding: 12)
     }

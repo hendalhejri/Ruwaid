@@ -1,19 +1,9 @@
-import Foundation                                      // نحتاجه لـ UUID
-
-// حالة الطالب في رحلة اليوم
-enum StudentStatus {
-    case seated                                        // جالس في المقعد
-    case boarded                                       // ركب بانتظار تأكيد الجلوس
-    case notBoarded                                    // لم يركب
-    case absent                                        // غائب
-    case arrived                                       // وصل المدرسة
-}
-
-// طالب في قائمة المدرسة
+// طالب في لوحة المدرسة: بياناته ومكانه الحالي من نقاط التفتيش
 struct Student: Identifiable {
-    let id = UUID()                                    // معرّف فريد
+    let id: String                                     // studentId في /data/students
     let name: String                                   // الاسم
-    let grade: String                                  // الصف
-    let bus: String                                    // رقم الباص
-    let status: StudentStatus                          // حالته اليوم
+    let grade: String                                  // الصف ("الثاني")
+    let bus: String                                    // لوحة الحافلة
+    let statusTitle: String                            // مكانه الحالي (أو "غائب اليوم")
+    let statusKind: EventKind                          // لون الشارة
 }

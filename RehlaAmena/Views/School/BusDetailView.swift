@@ -2,11 +2,11 @@ import SwiftUI
 
 // تفاصيل الباص وطلابه
 struct BusDetailView: View {
-    @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var dashboard: SchoolDashboardViewModel
     let bus: Bus
 
     var body: some View {
-        let students = session.students(onBus: bus.number)     // طلاب هذا الباص
+        let students = dashboard.studentRows(onBus: bus.busId) // طلاب هذا الباص ومكانهم
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 BusCard(bus: bus)

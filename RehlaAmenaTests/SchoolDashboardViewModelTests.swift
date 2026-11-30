@@ -1,0 +1,65 @@
+import XCTest                                         // إطار الاختبارات
+@testable import RehlaAmena
+
+// لوحة المدرسة: كل الطلاب ومكانهم، وتنبيهات المدرسة فقط، واللي نزلوا وما دخلوا، وكتابة التصعيد
+@MainActor
+final class SchoolDashboardViewModelTests: XCTestCase {
+    private var client: FakeFirebaseClient!
+    private var dashboard: SchoolDashboardViewModel!
+
+    override func setUp() async throws {
+        client = FakeFirebaseClient()
+        client.responses["/data/students.json"] = Fixture.studentsJSON
+        client.responses["/data/drivers.json"] = Fixture.driversJSON
+        client.responses["/data/buses.json"] = Fixture.collection([
+            "bus_1": Fixture.busJSON(primary: "driver_1"),
+            "bus_2": Fixture.busJSON(primary: "driver_2")
+        ])
+        dashboard = SchoolDashboardViewModel(studentDirectory: FirebaseStudentService(client: client),
+                                             driverDirectory: FirebaseDriverService(client: client),
+                                             checkpointLog: FirebaseCheckpointService(client: client),
+                                             eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                                             absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
+                                             alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                                                                             policy: CheckpointAlertPolicy(escalationTimeout: 60, missedEntryTimeout: 600, missedBoardingTimeout: 600)),
+                                             assignmentResolver: BusAssignmentResolver(),
+                                             errorLogger: RecordingLogger())
+    }
+
+    func testAllStudentsWithCurrentLocationAndOffBusList() async {
+        let now = Fixture.nowMilliseconds
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: now - 2000),
+            "p2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: now - 1000),   // نزل وما دخل
+            "p3": Fixture.passJSON(student: "student_02", "busDoor", "in", timestamp: now)            // في الباص
+        ])
+        await dashboard.refresh()
+        let rows = Dictionary(uniqueKeysWithValues: dashboard.studentRows.map { ($0.id, $0.statusTitle) })
+        XCTAssertEqual(rows["student_01"], "نزل من الباص")
+        XCTAssertEqual(rows["student_02"], "في الباص")
+        XCTAssertEqual(rows["student_03"], "لم تركب بعد", "كل الحافلات")
+        XCTAssertEqual(dashboard.offBusStudents.map(\.id), ["student_01"])
+        XCTAssertEqual(dashboard.studentsOnBoardCount, 1)
+        XCTAssertEqual(dashboard.busCards.first { $0.busId == "bus_1" }?.onBoard, 1)
+    }
+
+    func testSchoolSeesOnlySchoolAlertsAndWritesDueEscalation() async {
+        let now = Fixture.nowMilliseconds
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: now - 120_000),   // للسائق، ومهلته خلصت
+            "m1": Fixture.eventJSON(type: "missedSchoolEntry", studentId: "student_03", busId: "bus_2", timestamp: now),
+            "x1": Fixture.eventJSON(type: "busApproaching", studentId: "student_02", busId: "bus_1", timestamp: now)             // لولي الأمر فقط
+        ])
+        await dashboard.refresh()
+        XCTAssertEqual(dashboard.alerts.map(\.title), ["نزلت مها الدوسري من الباص ولم تدخل المدرسة"], "اللي يخص المدرسة بس")
+        XCTAssertNotNil(client.sentRequests.first { $0.path == "/events/e1_escalated.json" }, "المدرسة تكتب التصعيد لما يحين وقته")
+    }
+
+    func testWeightOnlyEscalationShowsUnknownStudent() async {
+        client.responses["/events.json"] = Fixture.collection([
+            "e9_escalated": Fixture.eventJSON(type: "childLeftOnBusEscalated", studentId: "unknown", busId: "bus_1", timestamp: Fixture.nowMilliseconds)
+        ])
+        await dashboard.refresh()
+        XCTAssertEqual(dashboard.alerts.first?.title, "🚨 تصعيد: طالب غير معروف (حساس الوزن) ما زال داخل الحافلة ولم يتحقق السائق")
+    }
+}

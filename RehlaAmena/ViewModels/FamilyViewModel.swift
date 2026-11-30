@@ -25,7 +25,6 @@ final class FamilyViewModel: ObservableObject {
     private let assignmentResolver: BusAssignmentResolving   // مين يسوق الحافلة اليوم
     private let eventFeed: TripEventFeed               // /events (للعرض فقط، ما يحرّك مؤشر التنبيهات)
     private let absenceRegistry: AbsenceRegistry       // /absences
-    private let tripService: TripRemoteService         // /trip (نعلّم absent عشان لوحة المدرسة تشوفه)
     private let checkpointLog: CheckpointLog           // /checkpoints
     private let alertWriter: DerivedAlertWriting       // يكتب "نزل وما دخل" والتصعيد لو حان وقتها
     private let errorLogger: ErrorLogging              // الأخطاء للـ console فقط
@@ -39,7 +38,6 @@ final class FamilyViewModel: ObservableObject {
                   assignmentResolver: BusAssignmentResolver(),
                   eventFeed: FirebaseEventService(),
                   absenceRegistry: FirebaseAbsenceService(),
-                  tripService: FirebaseTripService(),
                   checkpointLog: FirebaseCheckpointService(),
                   alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
                   errorLogger: ConsoleErrorLogger())
@@ -53,7 +51,6 @@ final class FamilyViewModel: ObservableObject {
          assignmentResolver: BusAssignmentResolving,
          eventFeed: TripEventFeed,
          absenceRegistry: AbsenceRegistry,
-         tripService: TripRemoteService,
          checkpointLog: CheckpointLog,
          alertWriter: DerivedAlertWriting,
          errorLogger: ErrorLogging) {
@@ -65,7 +62,6 @@ final class FamilyViewModel: ObservableObject {
         self.assignmentResolver = assignmentResolver
         self.eventFeed = eventFeed
         self.absenceRegistry = absenceRegistry
-        self.tripService = tripService
         self.checkpointLog = checkpointLog
         self.alertWriter = alertWriter
         self.errorLogger = errorLogger
@@ -165,10 +161,9 @@ final class FamilyViewModel: ObservableObject {
 
     // MARK: - بلاغ الغياب (انتقل من LiveTripViewModel)
 
-    // يرسل البلاغ للطفل المختار، ويعلّم /trip absent (لوحة المدرسة تقراه)
+    // يرسل البلاغ للطفل المختار (السائق ولوحة المدرسة يقرونه من /absences)
     func reportAbsence(childId: String, tripName: String, reason: String, date: String) async {
         guard let child = children.first(where: { $0.id == childId }) else { return }
-        await perform("تعليم الغياب") { try await self.tripService.markTripAbsent() }
         let report = AbsenceReport(studentId: child.id, busId: child.profile.busId, date: date, tripName: tripName, reason: reason)
         await perform("إرسال بلاغ الغياب") {
             try await self.absenceRegistry.submit(report)

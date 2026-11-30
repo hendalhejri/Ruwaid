@@ -2,8 +2,7 @@ import SwiftUI
 
 // الباصات وملخص اليوم
 struct SchoolBusesView: View {
-    @EnvironmentObject private var session: LiveTripViewModel
-    @EnvironmentObject private var schoolAlerts: SchoolAlertsViewModel   // عدد التنبيهات الحقيقية
+    @EnvironmentObject private var dashboard: SchoolDashboardViewModel   // الحافلات والطلاب والتنبيهات الحقيقية
 
     var body: some View {
         ScrollView {
@@ -19,7 +18,7 @@ struct SchoolBusesView: View {
                 Text("الباصات")
                     .font(.headline)
                     .padding(.top, 4)
-                ForEach(MockData.buses) { bus in
+                ForEach(dashboard.busCards) { bus in
                     NavigationLink {
                         BusDetailView(bus: bus)
                     } label: {
@@ -38,11 +37,11 @@ struct SchoolBusesView: View {
     // ملخص اليوم
     private var daySummary: some View {
         HStack {
-            SummaryItem(value: session.busCount.arabic, label: "باصات", color: .brandPrimary)
+            SummaryItem(value: dashboard.busCount.arabic, label: "باصات", color: .brandPrimary)
             Divider()
-            SummaryItem(value: "\(session.studentsOnBoardCount.arabic) من \(session.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
+            SummaryItem(value: "\(dashboard.studentsOnBoardCount.arabic) من \(dashboard.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
             Divider()
-            SummaryItem(value: schoolAlerts.alerts.count.arabic, label: "تحتاج انتباه", color: .warning)
+            SummaryItem(value: dashboard.alerts.count.arabic, label: "تحتاج انتباه", color: .warning)
         }
         .frame(height: 56)
         .cardStyle()

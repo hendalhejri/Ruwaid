@@ -145,7 +145,6 @@ enum TripField {
     static let speedKmh = "speedKmh"                       // السرعة كم/س
     static let updatedAt = "updatedAt"                     // وقت آخر تحديث ISO8601
     static let source = "source"                           // مصدر الموقع
-    static let absent = "absent"                           // الطالب غائب اليوم
 }
 
 // أسماء حقول الحدث في /events/{eventId}

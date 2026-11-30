@@ -3,7 +3,7 @@ import SwiftUI
 // إعدادات المدرسة
 struct SchoolSettingsView: View {
     let onLogout: () -> Void
-    @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var dashboard: SchoolDashboardViewModel
 
     var body: some View {
         List {
@@ -20,8 +20,8 @@ struct SchoolSettingsView: View {
                 .padding(.vertical, 4)
             }
             Section("عام") {
-                LabeledContent("عدد الباصات", value: session.busCount.arabic)
-                LabeledContent("عدد الطلاب", value: session.totalStudentsCount.arabic)
+                LabeledContent("عدد الباصات", value: dashboard.busCount.arabic)
+                LabeledContent("عدد الطلاب", value: dashboard.totalStudentsCount.arabic)
                 Label("المساعدة والدعم", systemImage: "questionmark.circle")
                 Button(role: .destructive, action: onLogout) {
                     Label("تسجيل الخروج", systemImage: "power")

@@ -7,9 +7,6 @@ enum MockData {
     // ولي أمر حقيقي في /data/parents: أطفاله في childIds، وحافلتهم bus_1 (السائق 1001 وحافلة Wokwi)
     static let currentParentId = "parent_01"
 
-    // حالة الرحلة التجريبية: ركبت وجلست ولم تصل بعد (كانت LiveTrip.mock)
-    static let liveTrip = LiveTrip(boarded: true, boardedAt: "٦:٤٢ ص", seated: true, seatedAt: "٦:٤٣ ص")
-
     // مواقع تجريبية في الرياض للخريطة (كانت داخل MapScreen)
     static let homeCoordinate = Coordinate(latitude: 24.7050, longitude: 46.6700)          // المنزل
     static let fallbackBusCoordinate = Coordinate(latitude: 24.7140, longitude: 46.6790)   // الباص لو ما وصل GPS
@@ -54,27 +51,4 @@ enum MockData {
     // بيانات المدرسة
     static let schoolName = "مدرسة النور الابتدائية"
 
-    static let buses: [Bus] = [
-        Bus(number: "١٢", leader: "محمد العتيبي", area: "حي الملقا", onBoard: 18, total: 20, progress: 0.6, eta: "٧:١٥ ص", needsAttention: true),
-        Bus(number: "٧", leader: "خالد القحطاني", area: "حي النرجس", onBoard: 22, total: 22, progress: 0.8, eta: "٧:١٠ ص", needsAttention: false),
-        Bus(number: "٣", leader: "عبدالله الشهري", area: "حي الياسمين", onBoard: 15, total: 16, progress: 0.35, eta: "٧:٢٠ ص", needsAttention: false),
-        Bus(number: "٩", leader: "فهد الدوسري", area: "حي العارض", onBoard: 19, total: 19, progress: 1, eta: "وصل", needsAttention: false)
-    ]
-
-    static let students: [Student] = [
-        Student(name: "سارة أحمد", grade: "الثالث", bus: "١٢", status: .seated),
-        Student(name: "ريم خالد", grade: "الثالث", bus: "١٢", status: .boarded),
-        Student(name: "لين محمد", grade: "الثاني", bus: "١٢", status: .notBoarded),
-        Student(name: "جود فيصل", grade: "الرابع", bus: "١٢", status: .absent),
-        Student(name: "نورة سعد", grade: "الأول", bus: "١٢", status: .seated),
-        Student(name: "يارا ناصر", grade: "الخامس", bus: "٧", status: .seated),
-        Student(name: "دانة علي", grade: "الثالث", bus: "٣", status: .seated),
-        Student(name: "هيا عمر", grade: "السادس", bus: "٩", status: .arrived)
-    ]
-
-    static let schoolAlerts: [AttentionAlert] = [
-        AttentionAlert(icon: "person.fill", title: "ريم خالد ركبت ولم يتأكد جلوسها", detail: "باص ١٢ · أرسلنا تنبيهاً لقائد المركبة", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning),
-        AttentionAlert(icon: "person.crop.circle", title: "لين محمد لم تركب الباص", detail: "باص ١٢ · تم إشعار ولي الأمر", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning),
-        AttentionAlert(icon: "timer", title: "باص ٣ متأخر قليلاً", detail: "يتوقع وصوله ٧:٢٠ ص بدل ٧:١٠ ص", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .warning)
-    ]
 }

@@ -1,10 +1,9 @@
 import SwiftUI
 
-// لوحة المدرسة (التبويبات)
+// لوحة المدرسة (التبويبات) — بيانات حقيقية: كل الطلاب ومكانهم، والتنبيهات
 struct SchoolHomeView: View {
     let onLogout: () -> Void
-    @StateObject private var session = LiveTripViewModel()     // مصدر الرحلة المشترك لتبويبات المدرسة
-    @StateObject private var schoolAlerts = SchoolAlertsViewModel()   // تنبيهات "طفل داخل الحافلة" الحقيقية لكل الحافلات
+    @StateObject private var dashboard = SchoolDashboardViewModel()   // مصدر لوحة المدرسة لكل التبويبات
 
     var body: some View {
         TabView {
@@ -14,7 +13,7 @@ struct SchoolHomeView: View {
             Tab("التنبيهات", systemImage: "bell.fill") {
                 NavigationStack { SchoolAlertsView() }
             }
-            .badge(schoolAlerts.alerts.count)                 // عدد التنبيهات على التبويب
+            .badge(dashboard.alerts.count)                     // عدد تنبيهات اليوم
             Tab("الطلاب", systemImage: "person.3.fill") {
                 NavigationStack { SchoolStudentsView() }
             }
@@ -23,10 +22,8 @@ struct SchoolHomeView: View {
             }
         }
         .tint(.brandPrimary)
-        .environmentObject(session)
-        .environmentObject(schoolAlerts)
-        .task { await session.startPolling() }
-        .task { await schoolAlerts.start() }
+        .environmentObject(dashboard)
+        .task { await dashboard.start() }                      // كل ٣ ثواني: الطلاب والمرور والتنبيهات
     }
 }
 

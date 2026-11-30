@@ -23,7 +23,6 @@ final class FamilyViewModelTests: XCTestCase {
                                     assignmentResolver: BusAssignmentResolver(),
                                     eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                     absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
-                                    tripService: FirebaseTripService(client: client),
                                     checkpointLog: FirebaseCheckpointService(client: client),
                                     alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore())),
                                     errorLogger: RecordingLogger())
@@ -96,7 +95,7 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(absence.body["studentId"] as? String, "student_02", "البلاغ للطفل المختار مو الأول")
         XCTAssertEqual(absence.body["busId"] as? String, "bus_1")
         XCTAssertNil(absence.body["reason"], "السبب الفاضي ما ينكتب")
-        XCTAssertTrue(client.sentRequests.contains { $0.path == "/trip.json" && $0.method == .patch }, "لوحة المدرسة تشوف الغياب")
+        XCTAssertFalse(client.sentRequests.contains { $0.path == "/trip.json" }, "/trip القديم ما عاد يُستخدم — المدرسة تقرأ /absences")
     }
 
     func testAbsenceFormChoosesFirstChildByDefaultAndHonorsSelection() {
