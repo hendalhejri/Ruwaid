@@ -36,8 +36,6 @@ extension DriverSessionViewModel {
         }
     }
 
-    var isAssigned: Bool { busId != nil }
-
     var loadErrorMessage: String? {
         if case .failed(let message) = loadState { return message }
         return nil
