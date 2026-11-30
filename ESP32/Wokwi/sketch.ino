@@ -1,23 +1,28 @@
 // =====================================================================
-// رحلة آمنة — محاكاة حساسات الحافلة على Wokwi (ESP32)
+// رحلة آمنة — محاكاة نقاط التفتيش على Wokwi (ESP32)
 // يكتب في نفس Firebase اللي يقراه التطبيق (نفس رابط Config.Firebase.baseURL)
 //
-// كيف يكتشف النظام الطالب بدون ما يمرر بطاقة:
-//   - حساسين حركة PIR عند الباب: "خارجي" عند الدرج و"داخلي" داخل الحافلة.
-//     خارجي ثم داخلي = ركوب ، داخلي ثم خارجي = نزول.
-//   - هوية الطالب: في الواقع قارئ UHF RFID يقرأ بطاقة الطالب من بعيد (من الشنطة) وهو يقرّب من الباب.
-//     Wokwi ما فيه قارئ UHF (ولا RC522 يقرأ من بعيد)، فكل زر يمثّل "قارئ UHF قرأ بطاقة هذا الطالب الحين".
-//   - حساس وزن HX711 + load cell تحت المقاعد: يكشف لو بقي أحد بعد ما ينهي السائق الرحلة.
+// الفكرة: نقطتين تفتيش — باب الباص (busDoor) وبوابة المدرسة (schoolGate). الطالب يمر بدون ما يسوي شي.
+//   - كل نقطة فيها هوائيين UHF: خارجي وداخلي. البطاقة انقرت من الخارجي ثم الداخلي خلال ٤ ثواني = in، والعكس = out.
+//   - Wokwi ما فيه قارئ UHF: كل زر طالب يمثّل "البطاقة دخلت مدى القارئ"، وحساسي الحركة PIR يمثّلون الهوائيين.
+//     كل طالب بطاقته في المدى ينحسب لحاله، فلو مر طالبين مع بعض كل واحد ينحسب صح.
+//   - المفتاح المنزلق يختار النقطة: يسار = باب الباص، يمين = بوابة المدرسة.
+//   - مكان الطالب: home → onBus → offBus → atSchool → offSchool → onBus → home (نفس StudentLocationResolver في التطبيق).
+//     مرور ما يناسب مكانه → ما تتغير حالته وينكتب حدث anomaly للسائق والمدرسة.
+//   - حساس وزن HX711 واحد = مجموع وزن المقاعد (ما فيه مقعد مخصص لأحد).
+//   - زر "إنهاء الرحلة": طالب حالته onBus أو وزن فوق الحد → childLeftOnBus للسائق + LED أحمر وبازر.
+//     التصعيد بعد المهلة يحسبه التطبيق (ما عندنا خادم).
 //
 // المسارات والحقول (مطابقة للتطبيق):
-//   POST  /events.json                  { type, studentId, busId, stopId, timestamp }  ← TripEventRecord
-//   PATCH /data/students/{id}.json      { status: "onBus" | "atSchool" | "home" }
-//   type: boarded | droppedAtSchool | droppedAtHome | childLeftOnBus                 ← TripEventType
+//   POST  /checkpoints.json          { studentId, checkpoint, direction, busId, schoolId, timestamp }  ← CheckpointPass
+//   POST  /events.json               { type: anomaly | childLeftOnBus, studentId, busId, checkpoint?, timestamp }  ← TripEventRecord
+//   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool }
+//   PATCH /busState/bus_1.json       { seatWeightKg }                                                    ← BusState
 // =====================================================================
 
 #include <WiFi.h>                 // الاتصال بالواي فاي
 #include <WiFiClientSecure.h>     // اتصال HTTPS (Firebase ما يقبل HTTP عادي)
-#include <HTTPClient.h>           // طلبات REST (POST / PATCH)
+#include <HTTPClient.h>           // طلبات REST
 #include "HX711.h"                // حساس الوزن (مكتبة Bogdan Necula — في libraries.txt)
 
 // ===================== إعدادات الشبكة و Firebase =====================
@@ -28,103 +33,109 @@ const String FIREBASE_URL = "https://safe-daily-journey-default-rtdb.asia-southe
 
 // ===================== بيانات الحافلة والطلاب =====================
 const String BUS_ID = "bus_1";               // الحافلة (سائقها الأساسي رمزه 1001 في التطبيق)
-const String SCHOOL_STOP_ID = "school_1";    // محطة المدرسة (مدرسة bus_1)
-const String UNKNOWN_STUDENT_ID = "unknown"; // لو الوزن كشف أحد بدون ما نعرف هويته
+const String SCHOOL_ID = "school_1";         // مدرسة طلاب bus_1
+const String UNKNOWN_STUDENT_ID = "unknown"; // الوزن كشف أحد بدون ما نعرف هويته (نفس CheckpointAlertPolicy.unknownStudentId)
 
 const int STUDENT_COUNT = 3;                 // ٣ طلاب من bus_1 في /data/students
 
-// طالب في الحافلة: معرّفه في Firebase، اسمه للطباعة، بطاقة UHF، محطته، وحالته الحالية
+// أماكن الطالب (نفس StudentLocation في التطبيق، والذهاب والعودة داخل الباص منفصلين)
+enum Location { HOME, ON_BUS_TO_SCHOOL, OFF_BUS, AT_SCHOOL, OFF_SCHOOL, ON_BUS_TO_HOME };
+
+// طالب: معرّفه، اسمه، بطاقته، مكانه، وحالة قراءة الهوائيين له
 struct Student {
   const char* id;                            // studentId في /data/students
-  const char* name;                          // للطباعة في Serial Monitor
+  const char* name;                          // للطباعة
   const char* tagId;                         // رقم بطاقة UHF (حقل tagId في Firebase)
-  const char* stopId;                        // محطة البيت
-  String status;                             // home | onBus | atSchool
+  Location location;                         // مكانه الحالي (كل تشغيل = بداية يوم = HOME)
+  bool tagInRange;                           // بطاقته في مدى القارئ الحين؟ (زره انضغط)
+  unsigned long tagSeenAt;                   // متى دخلت المدى
+  int pendingAntenna;                        // أول هوائي قرأها في المرور الحالي (-1 = ما فيه)
+  unsigned long pendingAt;                   // متى
 };
 
 Student students[STUDENT_COUNT] = {
-  { "student_01", "سلمان العبدالله", "TAG-0001", "stop_10", "home" },   // زر ١
-  { "student_02", "دانة العبدالله",  "TAG-0002", "stop_01", "home" },   // زر ٢
-  { "student_07", "لمى الزهراني",    "TAG-0007", "stop_10", "home" }    // زر ٣
+  { "student_01", "سلمان العبدالله", "TAG-0001", HOME, false, 0, -1, 0 },   // زر ١ (ابن parent_01)
+  { "student_02", "دانة العبدالله",  "TAG-0002", HOME, false, 0, -1, 0 },   // زر ٢ (بنت parent_01)
+  { "student_07", "لمى الزهراني",    "TAG-0007", HOME, false, 0, -1, 0 }    // زر ٣ (ولي أمر ثاني)
 };
 
-// قيم status (نفس النصوص في Firebase)
-const String STATUS_HOME = "home";           // في البيت
-const String STATUS_ON_BUS = "onBus";        // داخل الحافلة
-const String STATUS_AT_SCHOOL = "atSchool";  // في المدرسة
-
 // ===================== الأطراف (مطابقة لـ diagram.json) =====================
-const int PIN_PIR_OUTER = 34;                // PIR خارجي (عند الدرج)
-const int PIN_PIR_INNER = 35;                // PIR داخلي (داخل الحافلة)
-const int PIN_STUDENT_BUTTONS[STUDENT_COUNT] = { 25, 26, 27 };   // أزرار "قراءة UHF" لكل طالب
+const int PIN_ANTENNA_OUTER = 34;            // الهوائي الخارجي (PIR يسار)
+const int PIN_ANTENNA_INNER = 35;            // الهوائي الداخلي (PIR يمين)
+const int PIN_STUDENT_BUTTONS[STUDENT_COUNT] = { 25, 26, 27 };   // "بطاقة الطالب دخلت مدى القارئ"
 const int PIN_END_TRIP = 14;                 // زر السائق: إنهاء الرحلة
-const int PIN_TRIP_PHASE = 13;               // مفتاح المرحلة: يسار = ذهاب للمدرسة، يمين = عودة للبيت
+const int PIN_CHECKPOINT = 13;               // المفتاح: يسار = باب الباص، يمين = بوابة المدرسة
 const int PIN_SCALE_DT = 16;                 // HX711 DT
 const int PIN_SCALE_SCK = 4;                 // HX711 SCK
 const int PIN_ALARM_LED = 23;                // LED أحمر
 const int PIN_BUZZER = 22;                   // بازر
 
-// ===================== قيم ثابتة =====================
-const unsigned long PASSAGE_WINDOW_MS = 4000;    // أقصى وقت بين الحساسين عشان نعتبرها مرور واحد
-const unsigned long TAG_WINDOW_MS = 8000;        // بطاقة UHF المقروءة تبقى صالحة ٨ ثواني للمرور
-const unsigned long BUTTON_DEBOUNCE_MS = 300;    // نتجاهل الضغطات المتكررة خلال هذي المدة
-const float SCALE_UNITS_PER_KG = 420.0;          // Wokwi HX711 نوع 50kg: القراءة 0–21000 = 0–50 كجم → 420 لكل كجم
-const float OCCUPIED_SEAT_KG = 10.0;             // فوق ١٠ كجم = فيه طفل على المقعد
+const int ANTENNA_OUTER = 0;                 // رقم الهوائي الخارجي في pendingAntenna
+const int ANTENNA_INNER = 1;                 // رقم الهوائي الداخلي
+
+// ===================== قيم ثابتة (نفس Config في التطبيق) =====================
+const unsigned long DIRECTION_WINDOW_MS = 4000;  // الهوائي الثاني لازم يقرأ خلال ٤ ثواني
+const unsigned long TAG_RANGE_MS = 10000;        // البطاقة تبقى في المدى ١٠ ثواني بعد ضغط الزر
+const unsigned long BUTTON_DEBOUNCE_MS = 300;    // نتجاهل الارتداد
+const float SCALE_UNITS_PER_KG = 420.0;          // Wokwi HX711 نوع 50kg: 0–21000 = 0–50 كجم → 420 لكل كجم
+const float OCCUPIED_SEAT_KG = 10.0;             // فوق ١٠ كجم = فيه أحد (Config.Seats.occupiedThresholdKg)
+const float WEIGHT_REPORT_STEP_KG = 1.0;         // نكتب الوزن لـ Firebase لو تغيّر كيلو أو أكثر
 const unsigned long WEIGHT_READ_INTERVAL_MS = 1000;   // نقرأ الوزن كل ثانية
 const int BUZZER_FREQUENCY_HZ = 2000;            // نغمة الإنذار
-const unsigned long ALARM_BEEP_MS = 400;         // طول كل نغمة/سكوت في الإنذار
+const unsigned long ALARM_BEEP_MS = 400;         // طول كل نغمة/سكوت
 const int HTTP_OK = 200;                         // Firebase يرد 200 عند النجاح
 
 // ===================== الحالة =====================
 HX711 scale;                                     // حساس الوزن
 
-int firstSensor = -1;                            // أول حساس انقطع في المرور الحالي (-1 = ما فيه مرور)
-unsigned long firstSensorAt = 0;                 // متى انقطع
-bool lastOuterState = LOW;                       // آخر قراءة للحساس الخارجي (عشان نلقط لحظة البداية)
-bool lastInnerState = LOW;                       // آخر قراءة للحساس الداخلي
-
-int lastTagStudent = -1;                         // آخر طالب قرأ القارئ بطاقته (-1 = ما فيه)
-unsigned long lastTagAt = 0;                     // متى انقرأت
-// حالة كل زر: هل كان مضغوط في القراءة السابقة؟ ومتى آخر ضغطة؟ — عشان الضغطة الطويلة تنحسب مرة وحدة
+// حالة زر: كان مضغوط في اللفة السابقة؟ ومتى آخر ضغطة؟ — عشان الضغطة الطويلة تنحسب مرة وحدة
 struct ButtonState {
-  bool wasDown;                                  // مضغوط في اللفة السابقة
-  unsigned long lastPressAt;                     // آخر ضغطة محسوبة
+  bool wasDown;
+  unsigned long lastPressAt;
 };
 ButtonState studentButtons[STUDENT_COUNT] = { { false, 0 }, { false, 0 }, { false, 0 } };
 ButtonState endTripButton = { false, 0 };
 
+bool lastOuterState = LOW;                       // آخر قراءة للهوائي الخارجي (نلقط لحظة البداية)
+bool lastInnerState = LOW;                       // آخر قراءة للهوائي الداخلي
+bool lastCheckpointIsGate = false;               // آخر وضع للمفتاح (نطبع لما يتغير)
+
 float seatKg = 0;                                // آخر وزن مقروء
-unsigned long lastWeightReadAt = 0;              // متى قرأناه
+float reportedSeatKg = -100;                     // آخر وزن انكتب في Firebase
+unsigned long lastWeightReadAt = 0;
 bool alarmActive = false;                        // الإنذار شغّال؟
-unsigned long lastAlarmToggleAt = 0;             // آخر تبديل للنغمة
-bool alarmToneOn = false;                        // النغمة الحين شغالة ولا ساكتة
+unsigned long lastAlarmToggleAt = 0;
+bool alarmToneOn = false;
 
 // ===================== تعريف الدوال مسبقًا =====================
-// Arduino IDE يولّدها تلقائيًا، بس نكتبها صريحة عشان الأنواع الخاصة (ButtonState&) ما تسبب أخطاء
+// Arduino IDE يولّدها تلقائيًا، بس نكتبها صريحة عشان الأنواع الخاصة ما تسبب أخطاء
 void configurePins();
 void setupScale();
 void connectToWiFi();
 void printHelp();
-void readStudentTags();
 bool isButtonPressed(int pin, ButtonState& state);
-bool hasRecentTag();
-void detectDoorPassage();
-void onSensorTriggered(int sensorPin);
-void expireIncompletePassage();
-void handlePassage(bool isBoarding);
-void boardStudent(int index);
-void dropStudent(int index);
-bool isGoingToSchool();
-void printTripPhase();
+void readStudentTags();
+void expireTags();
+void readAntennas();
+void onAntennaRead(int antenna);
+void completePass(int index, const String& direction);
+bool isSchoolGate();
+String checkpointName();
+void watchCheckpointSwitch();
+bool nextLocation(Location from, bool atSchoolGate, bool goingIn, Location& to);
+String locationValue(Location location);
+String locationTitle(Location location);
 void readSeatWeight();
 void checkEndTripButton();
 int reportStudentsStillOnBus();
+bool anyStudentOnBus();
 void startAlarm();
 void checkAlarmCleared();
-bool anyStudentOnBus();
 void updateAlarm();
-void postEvent(const String& type, const String& studentId, const String& stopId);
-void updateStudentStatus(int index, const String& status);
+void postCheckpoint(int index, const String& direction);
+void postEvent(const String& type, const String& studentId, const String& checkpoint);
+void updateStudentStatus(int index);
+void updateSeatWeight(float kilograms);
 void sendToFirebase(const String& method, const String& path, const String& body, const String& description);
 
 // =====================================================================
@@ -133,44 +144,48 @@ void setup() {
   configurePins();                               // الأزرار والحساسات والإنذار
   setupScale();                                  // حساس الوزن
   connectToWiFi();                               // Wokwi-GUEST
-  Serial.println("✅ النظام جاهز. الحافلة: " + BUS_ID);
-  printTripPhase();                              // نطبع المرحلة الحالية (ذهاب/عودة)
-  printHelp();                                   // طريقة التجربة
+  updateSeatWeight(0);                           // المقاعد فاضية في بداية الرحلة
+  Serial.println("✅ النظام جاهز. الحافلة: " + BUS_ID + " — كل الطلاب في البيت (بداية يوم)");
+  lastCheckpointIsGate = isSchoolGate();
+  Serial.println("📍 نقطة التفتيش: " + checkpointName());
+  printHelp();
 }
 
 void loop() {
-  readStudentTags();                             // أزرار UHF
-  detectDoorPassage();                           // ترتيب حساسي الباب
+  watchCheckpointSwitch();                       // باب الباص أو بوابة المدرسة
+  readStudentTags();                             // البطاقات اللي دخلت المدى
+  expireTags();                                  // البطاقات اللي طلعت من المدى
+  readAntennas();                                // ترتيب الهوائيين لكل طالب
   readSeatWeight();                              // الوزن كل ثانية
   checkEndTripButton();                          // زر إنهاء الرحلة
-  updateAlarm();                                 // الإنذار (LED + بازر) بدون ما نوقف الحلقة
+  updateAlarm();                                 // الإنذار بدون ما نوقف الحلقة
 }
 
 // ===================== التهيئة =====================
 void configurePins() {
-  pinMode(PIN_PIR_OUTER, INPUT);                 // PIR يعطي HIGH وقت الحركة
-  pinMode(PIN_PIR_INNER, INPUT);
+  pinMode(PIN_ANTENNA_OUTER, INPUT);             // PIR يعطي HIGH وقت الحركة
+  pinMode(PIN_ANTENNA_INNER, INPUT);
   for (int i = 0; i < STUDENT_COUNT; i++) {
-    pinMode(PIN_STUDENT_BUTTONS[i], INPUT_PULLUP);   // الزر يوصل للأرضي: مضغوط = LOW
+    pinMode(PIN_STUDENT_BUTTONS[i], INPUT_PULLUP);   // مضغوط = LOW
   }
-  pinMode(PIN_END_TRIP, INPUT_PULLUP);           // زر الإنهاء
-  pinMode(PIN_TRIP_PHASE, INPUT_PULLUP);         // المفتاح يسار يوصل للأرضي (LOW = ذهاب)، يمين يتركه HIGH (عودة)
-  pinMode(PIN_ALARM_LED, OUTPUT);                // LED
-  pinMode(PIN_BUZZER, OUTPUT);                   // بازر
-  digitalWrite(PIN_ALARM_LED, LOW);              // مطفي في البداية
+  pinMode(PIN_END_TRIP, INPUT_PULLUP);
+  pinMode(PIN_CHECKPOINT, INPUT_PULLUP);         // يسار يوصل للأرضي (LOW = باب الباص)، يمين HIGH (بوابة المدرسة)
+  pinMode(PIN_ALARM_LED, OUTPUT);
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_ALARM_LED, LOW);
 }
 
 void setupScale() {
   scale.begin(PIN_SCALE_DT, PIN_SCALE_SCK);      // توصيل HX711
-  scale.set_scale(SCALE_UNITS_PER_KG);           // نحوّل القراءة لكيلوجرام
+  scale.set_scale(SCALE_UNITS_PER_KG);           // القراءة → كيلوجرام
   scale.tare();                                  // المقاعد فاضية وقت التشغيل = صفر
-  Serial.println("⚖️ حساس الوزن جاهز (المقاعد فاضية)");
+  Serial.println("⚖️ حساس وزن المقاعد جاهز (مجموع، بدون مقعد مخصص)");
 }
 
 void connectToWiFi() {
   Serial.print("📶 جاري الاتصال بالواي فاي " + String(WIFI_SSID));
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WIFI_CHANNEL);   // شبكة مفتوحة
-  while (WiFi.status() != WL_CONNECTED) {        // ننتظر لين يتصل
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD, WIFI_CHANNEL);
+  while (WiFi.status() != WL_CONNECTED) {
     delay(250);
     Serial.print(".");
   }
@@ -178,131 +193,163 @@ void connectToWiFi() {
 }
 
 void printHelp() {
-  Serial.println("— للتجربة: اضغط زر الطالب (قراءة UHF) ثم حرّك PIR الخارجي ثم الداخلي = ركوب");
-  Serial.println("— والعكس (الداخلي ثم الخارجي) = نزول. زر «إنهاء الرحلة» يفحص لو بقي أحد.");
+  Serial.println("— اضغط زر الطالب (بطاقته دخلت المدى) ثم PIR الخارجي ثم الداخلي = داخل، والعكس = طالع");
+  Serial.println("— المفتاح: يسار باب الباص، يمين بوابة المدرسة. زر «إنهاء الرحلة» يفحص لو بقي أحد.");
 }
 
-// ===================== هوية الطالب (UHF) =====================
-// كل زر = قارئ UHF قرأ بطاقة هذا الطالب وهو يقرّب من الباب
-void readStudentTags() {
-  for (int i = 0; i < STUDENT_COUNT; i++) {
-    if (!isButtonPressed(PIN_STUDENT_BUTTONS[i], studentButtons[i])) continue;   // ما فيه ضغطة جديدة
-    lastTagStudent = i;                          // نحفظ مين قرّب من الباب
-    lastTagAt = millis();                        // ومتى
-    Serial.println("📡 قارئ UHF قرأ بطاقة " + String(students[i].tagId) + " ← " + students[i].name);
-  }
-}
-
-// يرجع true مرة وحدة لحظة الضغط (لو السائق ثبّت إصبعه ما يتكرر)، مع تجاهل الارتداد
+// ===================== الأزرار =====================
+// true مرة وحدة لحظة الضغط (لو تثبّت الإصبع ما يتكرر)، مع تجاهل الارتداد
 bool isButtonPressed(int pin, ButtonState& state) {
-  bool isDown = digitalRead(pin) == LOW;         // INPUT_PULLUP: مضغوط = LOW
-  bool justPressed = isDown && !state.wasDown;   // انتقل من مرفوع إلى مضغوط
+  bool isDown = digitalRead(pin) == LOW;
+  bool justPressed = isDown && !state.wasDown;
   state.wasDown = isDown;
   if (!justPressed || millis() - state.lastPressAt < BUTTON_DEBOUNCE_MS) return false;
   state.lastPressAt = millis();
   return true;
 }
 
-// البطاقة المقروءة لسا صالحة؟
-bool hasRecentTag() {
-  return lastTagStudent >= 0 && millis() - lastTagAt <= TAG_WINDOW_MS;
+// ===================== نقطة التفتيش =====================
+bool isSchoolGate() {
+  return digitalRead(PIN_CHECKPOINT) == HIGH;    // يمين = بوابة المدرسة
 }
 
-// ===================== اتجاه المرور (حساسين الباب) =====================
-void detectDoorPassage() {
-  bool outer = digitalRead(PIN_PIR_OUTER);       // الحساس الخارجي الحين
-  bool inner = digitalRead(PIN_PIR_INNER);       // الحساس الداخلي الحين
-  if (outer == HIGH && lastOuterState == LOW) onSensorTriggered(PIN_PIR_OUTER);   // بداية حركة خارجية
-  if (inner == HIGH && lastInnerState == LOW) onSensorTriggered(PIN_PIR_INNER);   // بداية حركة داخلية
+String checkpointName() {
+  return isSchoolGate() ? "بوابة المدرسة (schoolGate)" : "باب الباص (busDoor)";
+}
+
+void watchCheckpointSwitch() {
+  bool gate = isSchoolGate();
+  if (gate == lastCheckpointIsGate) return;
+  lastCheckpointIsGate = gate;
+  Serial.println("📍 نقطة التفتيش صارت: " + checkpointName());
+}
+
+// ===================== بطاقات UHF =====================
+// زر الطالب = بطاقته دخلت مدى القارئ (في الواقع القارئ يقراها من الشنطة وهو يقرّب)
+void readStudentTags() {
+  for (int i = 0; i < STUDENT_COUNT; i++) {
+    if (!isButtonPressed(PIN_STUDENT_BUTTONS[i], studentButtons[i])) continue;
+    students[i].tagInRange = true;
+    students[i].tagSeenAt = millis();
+    Serial.println("📡 بطاقة " + String(students[i].tagId) + " في مدى القارئ ← " + students[i].name);
+  }
+}
+
+// البطاقة تطلع من المدى بعد مدة، وأي مرور ناقص لها ينلغي
+void expireTags() {
+  for (int i = 0; i < STUDENT_COUNT; i++) {
+    Student& student = students[i];
+    if (student.pendingAntenna != -1 && millis() - student.pendingAt > DIRECTION_WINDOW_MS) {
+      Serial.println("⏱️ مرور غير مكتمل لـ " + String(student.name) + " (هوائي واحد بس) — تجاهلناه");
+      student.pendingAntenna = -1;
+    }
+    if (student.tagInRange && millis() - student.tagSeenAt > TAG_RANGE_MS) {
+      student.tagInRange = false;                // ما عاد في المدى
+    }
+  }
+}
+
+// ===================== الهوائيين =====================
+void readAntennas() {
+  bool outer = digitalRead(PIN_ANTENNA_OUTER);
+  bool inner = digitalRead(PIN_ANTENNA_INNER);
+  if (outer == HIGH && lastOuterState == LOW) onAntennaRead(ANTENNA_OUTER);   // الخارجي قرأ
+  if (inner == HIGH && lastInnerState == LOW) onAntennaRead(ANTENNA_INNER);   // الداخلي قرأ
   lastOuterState = outer;
   lastInnerState = inner;
-  expireIncompletePassage();                     // لو انتظرنا كثير بدون الحساس الثاني
 }
 
-// حساس اشتغل: لو هو الأول نحفظه، ولو الثاني نحدد الاتجاه
-void onSensorTriggered(int sensorPin) {
-  if (firstSensor == -1 || firstSensor == sensorPin) {   // أول حساس (أو نفس الحساس مرة ثانية)
-    firstSensor = sensorPin;
-    firstSensorAt = millis();
-    Serial.println(sensorPin == PIN_PIR_OUTER ? "🚶 حركة عند الدرج (الحساس الخارجي)" : "🚶 حركة داخل الحافلة (الحساس الداخلي)");
-    return;
+// الهوائي قرأ كل البطاقات اللي في المدى — كل طالب ينحسب لحاله
+void onAntennaRead(int antenna) {
+  Serial.println(antenna == ANTENNA_OUTER ? "📶 الهوائي الخارجي قرأ" : "📶 الهوائي الداخلي قرأ");
+  bool anyTag = false;
+  for (int i = 0; i < STUDENT_COUNT; i++) {
+    Student& student = students[i];
+    if (!student.tagInRange) continue;
+    anyTag = true;
+    bool completes = student.pendingAntenna != -1 && student.pendingAntenna != antenna
+                     && millis() - student.pendingAt <= DIRECTION_WINDOW_MS;
+    if (completes) {
+      String direction = student.pendingAntenna == ANTENNA_OUTER ? "in" : "out";   // خارجي ثم داخلي = in
+      student.pendingAntenna = -1;
+      student.tagInRange = false;                // المرور اكتمل
+      completePass(i, direction);
+    } else {
+      student.pendingAntenna = antenna;          // أول هوائي (أو تكرر نفس الهوائي)
+      student.pendingAt = millis();
+    }
   }
-  bool isBoarding = firstSensor == PIN_PIR_OUTER;  // خارجي ثم داخلي = ركوب
-  firstSensor = -1;                                // المرور اكتمل
-  handlePassage(isBoarding);
+  if (!anyTag) Serial.println("⚠️ حركة بدون بطاقة UHF في المدى — اضغط زر الطالب قبل ما يمر");
 }
 
-void expireIncompletePassage() {
-  if (firstSensor == -1 || millis() - firstSensorAt <= PASSAGE_WINDOW_MS) return;
-  Serial.println("⏱️ مرور غير مكتمل (اشتغل حساس واحد بس) — تجاهلناه");
-  firstSensor = -1;
-}
-
-// مرور مكتمل: نربطه بآخر بطاقة UHF مقروءة
-void handlePassage(bool isBoarding) {
-  Serial.println(isBoarding ? "➡️ اتجاه المرور: ركوب" : "⬅️ اتجاه المرور: نزول");
-  if (!hasRecentTag()) {
-    Serial.println("⚠️ مرّ شخص بدون بطاقة UHF مقروءة — اضغط زر الطالب قبل ما يمر");
-    return;
-  }
-  int index = lastTagStudent;
-  lastTagStudent = -1;                           // البطاقة استُخدمت لهذا المرور
-  isBoarding ? boardStudent(index) : dropStudent(index);
-}
-
-// ===================== الركوب والنزول =====================
-void boardStudent(int index) {
+// مرور مكتمل: ينحفظ دائمًا، ثم نتحقق من مكان الطالب
+void completePass(int index, const String& direction) {
   Student& student = students[index];
-  if (student.status == STATUS_ON_BUS) {         // راكب أصلًا
-    Serial.println("ℹ️ " + String(student.name) + " داخل الحافلة أصلًا");
+  bool gate = isSchoolGate();
+  Serial.println(String(direction == "in" ? "➡️ داخل" : "⬅️ طالع") + " — " + student.name + " عند " + checkpointName());
+  postCheckpoint(index, direction);              // المرور الخام
+  Location next;
+  if (!nextLocation(student.location, gate, direction == "in", next)) {
+    Serial.println("❓ قراءة غير متوقعة لـ " + String(student.name) + " (مكانه: " + locationTitle(student.location) + ") — ما تغيّرت حالته");
+    postEvent("anomaly", student.id, gate ? "schoolGate" : "busDoor");
     return;
   }
-  String stopId = isGoingToSchool() ? student.stopId : SCHOOL_STOP_ID;   // الذهاب: من البيت، العودة: من المدرسة
-  Serial.println("🟢 ركب " + String(student.name));
-  updateStudentStatus(index, STATUS_ON_BUS);
-  postEvent("boarded", student.id, stopId);
-  checkAlarmCleared();
+  student.location = next;
+  Serial.println("🟢 " + String(student.name) + " ← " + locationTitle(next));
+  updateStudentStatus(index);
+  checkAlarmCleared();                           // لو كان هو الطفل المنسي
 }
 
-void dropStudent(int index) {
-  Student& student = students[index];
-  if (student.status != STATUS_ON_BUS) {         // مو راكب أصلًا
-    Serial.println("ℹ️ " + String(student.name) + " مو داخل الحافلة");
-    return;
+// الانتقالات الستة المسموحة (نفس StudentLocationResolver.nextLocation في التطبيق)
+bool nextLocation(Location from, bool atSchoolGate, bool goingIn, Location& to) {
+  if (from == HOME && !atSchoolGate && goingIn) { to = ON_BUS_TO_SCHOOL; return true; }       // ركب من البيت
+  if (from == ON_BUS_TO_SCHOOL && !atSchoolGate && !goingIn) { to = OFF_BUS; return true; }   // نزل عند المدرسة
+  if (from == OFF_BUS && atSchoolGate && goingIn) { to = AT_SCHOOL; return true; }            // دخل المدرسة
+  if (from == AT_SCHOOL && atSchoolGate && !goingIn) { to = OFF_SCHOOL; return true; }        // طلع من المدرسة
+  if (from == OFF_SCHOOL && !atSchoolGate && goingIn) { to = ON_BUS_TO_HOME; return true; }   // ركب للعودة
+  if (from == ON_BUS_TO_HOME && !atSchoolGate && !goingIn) { to = HOME; return true; }        // وصل البيت
+  return false;                                  // أي شي ثاني ما يناسب مكانه
+}
+
+// قيمة status في Firebase (نفس StudentLocation.statusValue)
+String locationValue(Location location) {
+  switch (location) {
+    case HOME: return "home";
+    case ON_BUS_TO_SCHOOL: case ON_BUS_TO_HOME: return "onBus";
+    case OFF_BUS: return "offBus";
+    case AT_SCHOOL: return "atSchool";
+    case OFF_SCHOOL: return "offSchool";
   }
-  bool toSchool = isGoingToSchool();
-  Serial.println(toSchool ? "🏫 نزل " + String(student.name) + " عند المدرسة" : "🏠 نزل " + String(student.name) + " عند البيت");
-  updateStudentStatus(index, toSchool ? STATUS_AT_SCHOOL : STATUS_HOME);
-  postEvent(toSchool ? "droppedAtSchool" : "droppedAtHome", student.id, toSchool ? SCHOOL_STOP_ID : student.stopId);
-  checkAlarmCleared();                           // لو كان هو الطفل المنسي، الإنذار يقف
+  return "home";
 }
 
-// المفتاح يسار (LOW) = ذهاب للمدرسة، يمين (HIGH) = عودة للبيت
-bool isGoingToSchool() {
-  return digitalRead(PIN_TRIP_PHASE) == LOW;
-}
-
-void printTripPhase() {
-  Serial.println(isGoingToSchool() ? "🧭 المرحلة: ذهاب للمدرسة (النزول = droppedAtSchool)"
-                                   : "🧭 المرحلة: عودة للبيت (النزول = droppedAtHome)");
+String locationTitle(Location location) {
+  switch (location) {
+    case HOME: return "في البيت";
+    case ON_BUS_TO_SCHOOL: return "في الباص (ذهاب)";
+    case ON_BUS_TO_HOME: return "في الباص (عودة)";
+    case OFF_BUS: return "نزل من الباص";
+    case AT_SCHOOL: return "في المدرسة";
+    case OFF_SCHOOL: return "طلع من المدرسة";
+  }
+  return "";
 }
 
 // ===================== الوزن وإنهاء الرحلة =====================
 void readSeatWeight() {
-  if (millis() - lastWeightReadAt < WEIGHT_READ_INTERVAL_MS) return;   // كل ثانية بس
+  if (millis() - lastWeightReadAt < WEIGHT_READ_INTERVAL_MS) return;
   lastWeightReadAt = millis();
-  float kg = scale.get_units(1);                 // قراءة وحدة بالكيلو
-  if (abs(kg - seatKg) >= 1.0) {                 // نطبع بس لو تغيّر كيلو أو أكثر
-    Serial.println("⚖️ الوزن على المقاعد: " + String(kg, 1) + " كجم");
+  seatKg = scale.get_units(1);                   // مجموع وزن المقاعد بالكيلو
+  if (abs(seatKg - reportedSeatKg) >= WEIGHT_REPORT_STEP_KG) {
+    Serial.println("⚖️ وزن المقاعد: " + String(seatKg, 1) + " كجم");
+    updateSeatWeight(seatKg);                    // التطبيق يقراه لما السائق يضغط "تحققت"
   }
-  seatKg = kg;
-  if (alarmActive) checkAlarmCleared();          // لو انشال الوزن والإنذار شغال
+  if (alarmActive) checkAlarmCleared();
 }
 
 void checkEndTripButton() {
   if (!isButtonPressed(PIN_END_TRIP, endTripButton)) return;
   Serial.println("🛑 السائق أنهى الرحلة — نفحص الحافلة...");
-  printTripPhase();
   int leftCount = reportStudentsStillOnBus();    // طلاب حالتهم onBus
   if (leftCount == 0 && seatKg >= OCCUPIED_SEAT_KG) {   // ما فيه طالب معروف بس فيه وزن
     Serial.println("🚨 فيه وزن " + String(seatKg, 1) + " كجم على المقاعد بدون طالب معروف!");
@@ -316,26 +363,32 @@ void checkEndTripButton() {
   }
 }
 
-// يرسل childLeftOnBus لكل طالب حالته onBus، ويرجع عددهم
 int reportStudentsStillOnBus() {
   int count = 0;
   for (int i = 0; i < STUDENT_COUNT; i++) {
-    if (students[i].status != STATUS_ON_BUS) continue;
+    if (students[i].location != ON_BUS_TO_SCHOOL && students[i].location != ON_BUS_TO_HOME) continue;
     Serial.println("🚨 " + String(students[i].name) + " ما زال داخل الحافلة!");
-    postEvent("childLeftOnBus", students[i].id, students[i].stopId);
+    postEvent("childLeftOnBus", students[i].id, "");
     count++;
   }
   return count;
 }
 
+bool anyStudentOnBus() {
+  for (int i = 0; i < STUDENT_COUNT; i++) {
+    if (students[i].location == ON_BUS_TO_SCHOOL || students[i].location == ON_BUS_TO_HOME) return true;
+  }
+  return false;
+}
+
 // ===================== الإنذار (LED أحمر + بازر) =====================
 void startAlarm() {
   alarmActive = true;
-  digitalWrite(PIN_ALARM_LED, HIGH);             // LED أحمر
-  Serial.println("🔴 الإنذار شغّال — يوقف لما ينزل الطفل (زره ثم الداخلي ثم الخارجي) ويرجع الوزن تحت " + String(OCCUPIED_SEAT_KG, 0) + " كجم");
+  digitalWrite(PIN_ALARM_LED, HIGH);
+  Serial.println("🔴 الإنذار شغّال — التنبيه راح للسائق، ولو ما تحقق خلال المهلة يتصعّد للمدرسة وولي الأمر (من التطبيق)");
 }
 
-// الإنذار يوقف لما ما يبقى طالب onBus والوزن تحت الحد
+// يوقف لما ما يبقى طالب onBus والوزن تحت الحد
 void checkAlarmCleared() {
   if (!alarmActive || anyStudentOnBus() || seatKg >= OCCUPIED_SEAT_KG) return;
   alarmActive = false;
@@ -344,14 +397,6 @@ void checkAlarmCleared() {
   Serial.println("🟢 الإنذار وقف — الحافلة فاضية");
 }
 
-bool anyStudentOnBus() {
-  for (int i = 0; i < STUDENT_COUNT; i++) {
-    if (students[i].status == STATUS_ON_BUS) return true;
-  }
-  return false;
-}
-
-// نغمة متقطعة بدون delay عشان الحساسات تكمل شغلها
 void updateAlarm() {
   if (!alarmActive || millis() - lastAlarmToggleAt < ALARM_BEEP_MS) return;
   lastAlarmToggleAt = millis();
@@ -360,41 +405,59 @@ void updateAlarm() {
 }
 
 // ===================== Firebase (REST عبر HTTPS) =====================
-// POST /events.json — نفس الحقول اللي يقراها التطبيق (TripEventRecord)
-void postEvent(const String& type, const String& studentId, const String& stopId) {
+// POST /checkpoints.json — نفس حقول CheckpointPass
+void postCheckpoint(int index, const String& direction) {
   String body = "{";
-  body += "\"type\":\"" + type + "\",";                  // نوع الحدث
-  body += "\"studentId\":\"" + studentId + "\",";        // الطالب
-  body += "\"busId\":\"" + BUS_ID + "\",";               // الحافلة (السائق يفلتر عليها)
-  body += "\"stopId\":\"" + stopId + "\",";              // المحطة
+  body += "\"studentId\":\"" + String(students[index].id) + "\",";
+  body += "\"checkpoint\":\"" + String(isSchoolGate() ? "schoolGate" : "busDoor") + "\",";
+  body += "\"direction\":\"" + direction + "\",";
+  body += "\"busId\":\"" + BUS_ID + "\",";
+  body += "\"schoolId\":\"" + SCHOOL_ID + "\",";
   body += "\"timestamp\":{\".sv\":\"timestamp\"}";       // وقت خادم Firebase بالملي ثانية
+  body += "}";
+  sendToFirebase("POST", "/checkpoints.json", body, "مرور " + String(students[index].name) + " " + direction);
+}
+
+// POST /events.json — نفس حقول TripEventRecord (checkpoint للقراءة غير المتوقعة فقط)
+void postEvent(const String& type, const String& studentId, const String& checkpoint) {
+  String body = "{";
+  body += "\"type\":\"" + type + "\",";
+  body += "\"studentId\":\"" + studentId + "\",";
+  body += "\"busId\":\"" + BUS_ID + "\",";
+  if (checkpoint.length() > 0) body += "\"checkpoint\":\"" + checkpoint + "\",";
+  body += "\"timestamp\":{\".sv\":\"timestamp\"}";
   body += "}";
   sendToFirebase("POST", "/events.json", body, "حدث " + type);
 }
 
-// PATCH /data/students/{id}.json — نعدّل status بس ونخلي باقي الحقول
-void updateStudentStatus(int index, const String& status) {
-  students[index].status = status;               // الحالة عندنا
+// PATCH /data/students/{id}.json — status بس (نسخة للعرض؛ التطبيق يستنتج المكان من /checkpoints)
+void updateStudentStatus(int index) {
   String path = "/data/students/" + String(students[index].id) + ".json";
-  sendToFirebase("PATCH", path, "{\"status\":\"" + status + "\"}", "حالة " + String(students[index].name) + " = " + status);
+  sendToFirebase("PATCH", path, "{\"status\":\"" + locationValue(students[index].location) + "\"}",
+                 "حالة " + String(students[index].name) + " = " + locationValue(students[index].location));
 }
 
-// طلب واحد لـ Firebase مع طباعة النتيجة
+// PATCH /busState/bus_1.json — مجموع وزن المقاعد
+void updateSeatWeight(float kilograms) {
+  reportedSeatKg = kilograms;
+  sendToFirebase("PATCH", "/busState/" + BUS_ID + ".json", "{\"seatWeightKg\":" + String(kilograms, 1) + "}", "وزن المقاعد");
+}
+
 void sendToFirebase(const String& method, const String& path, const String& body, const String& description) {
-  if (WiFi.status() != WL_CONNECTED) {           // انقطع الواي فاي
+  if (WiFi.status() != WL_CONNECTED) {
     Serial.println("❌ ما فيه اتصال — ما انرسل: " + description);
     return;
   }
-  WiFiClientSecure client;                       // اتصال مشفّر
-  client.setInsecure();                          // للمحاكاة: بدون التحقق من شهادة الخادم (في المنتج الحقيقي نضيف شهادة Google)
+  WiFiClientSecure client;
+  client.setInsecure();                          // للمحاكاة: بدون التحقق من شهادة الخادم
   HTTPClient http;
-  http.begin(client, FIREBASE_URL + path);       // الرابط الكامل
+  http.begin(client, FIREBASE_URL + path);
   http.addHeader("Content-Type", "application/json");
-  int code = http.sendRequest(method.c_str(), body);   // POST أو PATCH
+  int code = http.sendRequest(method.c_str(), body);
   if (code == HTTP_OK) {
     Serial.println("☁️ انرسل لـ Firebase: " + description);
   } else {
     Serial.println("❌ Firebase رد بـ " + String(code) + " (" + description + "): " + http.getString());
   }
-  http.end();                                    // نقفل الاتصال
+  http.end();
 }
