@@ -46,6 +46,16 @@ extension LocationTransition {
     }
 }
 
+extension CheckpointKind {
+    // اسم النقطة في الرسائل
+    var displayName: String {
+        switch self {
+        case .busDoor: "باب الباص"
+        case .schoolGate: "بوابة المدرسة"
+        }
+    }
+}
+
 extension StudentLocation {
     // نص الحالة ونوعها (اللون) لولي الأمر والسائق والمدرسة
     func status(isFemale: Bool, arrivedHomeToday: Bool) -> (title: String, kind: EventKind) {

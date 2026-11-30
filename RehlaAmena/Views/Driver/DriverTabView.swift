@@ -31,7 +31,10 @@ struct DriverTabView: View {
         .environmentObject(session)
         .task { await session.start() }                        // بعد الدخول: الإذن ثم التحميل ثم الفحص الدوري
         .fullScreenCover(item: $session.activeUrgentAlert) { alert in
-            ChildLeftOnBusAlertView(alert: alert, onDismiss: session.dismissUrgentAlert)   // الشاشة الحمراء
+            ChildLeftOnBusAlertView(alert: alert,                              // الشاشة الحمراء
+                                    verificationMessage: session.verificationMessage,
+                                    isVerifying: session.isVerifying,
+                                    onVerify: session.verifyBusChecked)                                                                               // fullScreenCover ما تنقفل بالسحب — بس بالزر
         }
     }
 }

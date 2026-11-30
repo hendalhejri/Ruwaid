@@ -22,8 +22,11 @@ final class DriverSessionViewModel: ObservableObject {
     @Published private(set) var stopNames: [String: String] = [:]      // stopId → اسم الحي من /data/stops
     @Published private(set) var resolvedSchoolName: String?            // اسم المدرسة من /data/schools
     @Published var busAbsences: [IdentifiedAbsence] = []               // بلاغات غياب الحافلة الحالية (يحدّثها ملف +Alerts)
-    @Published var urgentEvents: [IdentifiedTripEvent] = []            // "طفل داخل الحافلة" للحافلة الحالية (يحدّثها ملف +Alerts)
+    @Published var busEvents: [IdentifiedTripEvent] = []               // "طفل منسي" و"قراءة غير متوقعة" للحافلة الحالية (يحدّثها +Alerts)
+    @Published var passes: [IdentifiedCheckpointPass] = []             // مرور طلاب الحافلة اليوم (لمكانهم الحالي)
     @Published var activeUrgentAlert: DriverAlert?                     // يفتح شاشة التنبيه الحمراء
+    @Published var verificationMessage: String?                        // لو ضغط "تحققت" والحساس للحين يقيس وزن
+    @Published var isVerifying = false                                 // نعطّل الزر وقت التحقق
 
     let driverId: String                                               // مفتاح السائق في /data/drivers (من شاشة الدخول)
 
@@ -35,6 +38,10 @@ final class DriverSessionViewModel: ObservableObject {
     let absenceRegistry: AbsenceRegistry               // /absences
     let eventFeed: TripEventFeed                       // /events (نفس الخدمة حق ولي الأمر، بمؤشر خاص بهذا السائق)
     let notifier: NotificationSending                  // نفس خدمة التنبيهات حق ولي الأمر
+    let checkpointLog: CheckpointLog                   // /checkpoints
+    let busStates: BusStateRepository                  // /busState (وزن المقاعد الحي)
+    let eventPublisher: TripEventPublishing            // "تحققت من الحافلة"
+    let alertWriter: DerivedAlertWriting               // التصعيد لو حان وقته
     let errorLogger: ErrorLogging                      // الأخطاء الدورية للـ console
 
     convenience init(driverId: String) {
@@ -47,6 +54,10 @@ final class DriverSessionViewModel: ObservableObject {
                   absenceRegistry: FirebaseAbsenceService(cursorKey: "\(Config.Absences.driverCursorKey).\(driverId)"),   // مؤشر لكل سائق
                   eventFeed: FirebaseEventService(cursorKey: "\(Config.Events.driverCursorKey).\(driverId)"),            // عشان البديل والأساسي ما يتشاركون
                   notifier: LocalNotificationService(),
+                  checkpointLog: FirebaseCheckpointService(),
+                  busStates: FirebaseBusStateService(),
+                  eventPublisher: FirebaseEventService(),
+                  alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
                   errorLogger: ConsoleErrorLogger())
     }
 
@@ -59,6 +70,10 @@ final class DriverSessionViewModel: ObservableObject {
          absenceRegistry: AbsenceRegistry,
          eventFeed: TripEventFeed,
          notifier: NotificationSending,
+         checkpointLog: CheckpointLog,
+         busStates: BusStateRepository,
+         eventPublisher: TripEventPublishing,
+         alertWriter: DerivedAlertWriting,
          errorLogger: ErrorLogging) {
         self.driverId = driverId
         self.driverDirectory = driverDirectory
@@ -69,6 +84,10 @@ final class DriverSessionViewModel: ObservableObject {
         self.absenceRegistry = absenceRegistry
         self.eventFeed = eventFeed
         self.notifier = notifier
+        self.checkpointLog = checkpointLog
+        self.busStates = busStates
+        self.eventPublisher = eventPublisher
+        self.alertWriter = alertWriter
         self.errorLogger = errorLogger
     }
 
@@ -91,7 +110,6 @@ final class DriverSessionViewModel: ObservableObject {
         Task { await refresh() }
     }
 
-    func dismissUrgentAlert() { activeUrgentAlert = nil }  // السائق ضغط "تم التحقق"
 
     private func requestNotificationPermission() async {
         do {
@@ -126,7 +144,8 @@ final class DriverSessionViewModel: ObservableObject {
         }
         guard busId != nil else { return }            // بدون حافلة فعّالة ما نفحص أي تنبيهات
         await refreshAbsences()
-        await refreshUrgentEvents()
+        await refreshPasses()
+        await refreshBusEvents()
     }
 
     // يقرأ السائق والحافلات ويحدد التكليف؛ لو تغيّرت الحافلة يحمّل بياناتها من جديد
@@ -170,7 +189,8 @@ final class DriverSessionViewModel: ObservableObject {
         roster = [:]
         parents = [:]
         busAbsences = []
-        urgentEvents = []
+        busEvents = []
+        passes = []
         resolvedSchoolName = nil
     }
 

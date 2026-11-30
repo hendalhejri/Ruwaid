@@ -28,6 +28,10 @@ final class DriverEventFilteringTests: XCTestCase {
                                absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
                                eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                notifier: notifier,
+                               checkpointLog: FirebaseCheckpointService(client: client),
+                               busStates: FirebaseBusStateService(client: client),
+                               eventPublisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                               alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore())),
                                errorLogger: logger)
     }
 
@@ -56,7 +60,7 @@ final class DriverEventFilteringTests: XCTestCase {
         XCTAssertEqual(notifier.sent.map(\.id), ["e1"], "يوصل تنبيه حافلتي العاجل فقط")
         XCTAssertTrue(notifier.sent.first?.isUrgent ?? false, "طفل داخل الحافلة = .timeSensitive")
         XCTAssertTrue(notifier.sent.first?.body.contains("سلمان العبدالله") ?? false, "التنبيه باسم الطفل")
-        XCTAssertEqual(session.urgentEvents.map(\.id), ["e1"])
+        XCTAssertEqual(session.busEvents.map(\.id), ["e1"])
         XCTAssertEqual(session.activeUrgentAlert?.id, "e1", "الشاشة الحمراء تطلع")
     }
 
@@ -66,6 +70,74 @@ final class DriverEventFilteringTests: XCTestCase {
         await session.refresh()
         XCTAssertEqual(Set(session.roster.keys), ["student_01", "student_02", "student_07"], "طلاب bus_1 فقط")
         XCTAssertEqual(session.students.first { $0.id == "student_01" }?.grade, "٢", "الصف الرقمي ينقرى ويظهر بالعربي")
+    }
+
+    // MARK: - نقاط التفتيش
+
+    func testUnexpectedReadOnOwnBusNotifiesDriverWithCheckpointName() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/events.json"] = Fixture.collection([
+            "a1": #"{"type": "anomaly", "studentId": "student_02", "busId": "bus_1", "checkpoint": "schoolGate", "timestamp": \#(Fixture.nowMilliseconds)}"#,
+            "a2": #"{"type": "anomaly", "studentId": "student_03", "busId": "bus_2", "checkpoint": "busDoor", "timestamp": \#(Fixture.nowMilliseconds)}"#
+        ])
+        await session.refresh()
+        XCTAssertEqual(notifier.sent.map(\.body), ["قراءة غير متوقعة لـ دانة العبدالله عند بوابة المدرسة"], "حافلتي فقط")
+        XCTAssertFalse(notifier.sent.first?.isUrgent ?? true)
+        XCTAssertNil(session.activeUrgentAlert, "القراءة غير المتوقعة ما تفتح الشاشة الحمراء")
+    }
+
+    func testStudentLocationComesFromCheckpoints() async {
+        setBuses()
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: Fixture.nowMilliseconds)
+        ])
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        XCTAssertEqual(session.students.first { $0.id == "student_01" }?.locationTitle, "في الباص")
+        XCTAssertEqual(session.students.first { $0.id == "student_07" }?.locationTitle, "لم تركب بعد")
+    }
+
+    // MARK: - "تحققت من الحافلة"
+
+    private func sessionWithForgottenChild(seatWeight: Double) async -> DriverSessionViewModel {
+        setBuses()
+        client.responses["/busState/bus_1.json"] = #"{"seatWeightKg": \#(seatWeight)}"#
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: Fixture.nowMilliseconds)
+        ])
+        await session.refresh()
+        return session
+    }
+
+    func testVerifyKeepsAlertWhileSeatsStillHaveWeight() async throws {
+        let session = await sessionWithForgottenChild(seatWeight: 22)
+        session.verifyBusChecked()
+        try await waitUntil { !session.isVerifying && session.verificationMessage != nil }
+        XCTAssertNotNil(session.activeUrgentAlert, "الحساس للحين يقيس وزن = التنبيه ما ينقفل")
+        XCTAssertTrue(session.verificationMessage?.contains("22") ?? false)
+        XCTAssertFalse(client.sentRequests.contains { $0.path == "/events/e1.json" }, "ما انحل")
+    }
+
+    func testVerifyResolvesWhenSeatsAreEmpty() async throws {
+        let session = await sessionWithForgottenChild(seatWeight: 0)
+        session.verifyBusChecked()
+        try await waitUntil { session.activeUrgentAlert == nil }
+        let resolve = client.sentRequests.first { $0.path == "/events/e1.json" && $0.method == .patch }
+        XCTAssertNotNil(resolve?.body["resolvedAt"], "resolvedAt = ما فيه تصعيد")
+        XCTAssertEqual(session.urgentAlertsCount, 0)
+    }
+
+    // ينتظر لين يتحقق الشرط (التحقق يشتغل في Task)
+    private func waitUntil(timeout: TimeInterval = 2, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("انتهى الوقت") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     // MARK: - السائق البديل

@@ -7,6 +7,8 @@ struct DriverStudent: Identifiable {
     let grade: String?                                 // الصف
     let stopName: String?                              // نقطة التوقف
     let isAbsentToday: Bool                            // غائب اليوم؟ (عشان ما يوقف عند بيته)
+    let locationTitle: String                          // مكانه الحالي من نقاط التفتيش (أو "غائب")
+    let locationKind: EventKind                        // لون الشارة
     let parentName: String?                            // اسم ولي الأمر
     let parentPhone: String?                           // جواله
 }
@@ -15,6 +17,7 @@ struct DriverStudent: Identifiable {
 enum DriverAlertKind {
     case childLeftOnBus                                // طفل ما زال داخل الحافلة (عاجل)
     case absence                                       // بلاغ غياب
+    case anomaly                                       // قراءة غير متوقعة عند نقطة تفتيش
 }
 
 // تنبيه في سجل السائق
@@ -24,4 +27,5 @@ struct DriverAlert: Identifiable {
     let studentName: String                            // اسم الطفل
     let occurredAt: Date                               // وقت الحدث
     let absenceDate: String?                           // يوم الغياب (للبلاغات فقط)
+    var checkpoint: CheckpointKind? = nil              // النقطة (للقراءة غير المتوقعة)
 }

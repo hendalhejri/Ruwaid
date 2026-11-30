@@ -7,7 +7,7 @@ struct DriverAlertsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("بلاغات الغياب وتنبيهات بقاء طفل داخل الحافلة")
+                Text("بلاغات الغياب، والطفل المنسي، والقراءات غير المتوقعة عند نقاط التفتيش")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                 if let message = session.unassignedMessage, !session.isLoading {

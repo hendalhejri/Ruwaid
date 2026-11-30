@@ -13,6 +13,8 @@ extension DriverAlert {
             TripEventType.childLeftOnBus.notificationMessage(childName: studentName)   // نفس نص ولي الأمر
         case .absence:
             "\(studentName) غائب \(absenceDayText)"
+        case .anomaly:
+            "قراءة غير متوقعة لـ \(studentName) عند \(checkpoint?.displayName ?? "نقطة التفتيش")"
         }
     }
 
@@ -28,6 +30,7 @@ extension DriverAlert {
         switch kind {
         case .childLeftOnBus: "تحقق من المقاعد فورًا"
         case .absence: "بلاغ من ولي الأمر — لا تتوقف عند البيت"
+        case .anomaly: "مرور لا يناسب حالة الطالب — لم تتغير حالته"
         }
     }
 
@@ -35,6 +38,7 @@ extension DriverAlert {
         switch kind {
         case .childLeftOnBus: "exclamationmark.triangle.fill"
         case .absence: "person.crop.circle.badge.xmark"
+        case .anomaly: "questionmark.circle.fill"
         }
     }
 
@@ -42,6 +46,7 @@ extension DriverAlert {
         switch kind {
         case .childLeftOnBus: .important                // أحمر
         case .absence: .warning                         // برتقالي
+        case .anomaly: .warning
         }
     }
 

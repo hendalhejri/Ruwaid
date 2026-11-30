@@ -3,7 +3,9 @@ import SwiftUI
 // شاشة التنبيه العاجل بالأحمر: طفل ما زال داخل الحافلة
 struct ChildLeftOnBusAlertView: View {
     let alert: DriverAlert
-    let onDismiss: () -> Void
+    let verificationMessage: String?                   // لو الحساس للحين يقيس وزن
+    let isVerifying: Bool                              // نعطّل الزر وقت التحقق
+    let onVerify: () -> Void                           // "تحققت من الحافلة"
 
     var body: some View {
         VStack(spacing: 24) {
@@ -20,14 +22,25 @@ struct ChildLeftOnBusAlertView: View {
                 .multilineTextAlignment(.center)
             Text("أوقف الحافلة وتحقق من جميع المقاعد الآن")
                 .opacity(0.85)
+            Text("لو ما تحققت خلال المهلة، ينرسل التنبيه للمدرسة وولي الأمر")
+                .font(.footnote)
+                .opacity(0.75)
             Spacer()
-            Button(action: onDismiss) {
-                Text("تم التحقق")
+            if let verificationMessage {
+                Label(verificationMessage, systemImage: "scalemass.fill")      // الحساس للحين يقيس وزن
+                    .font(.subheadline.bold())
+                    .padding(12)
+                    .frame(maxWidth: .infinity)
+                    .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
+            }
+            Button(action: onVerify) {
+                Text(isVerifying ? "جاري التحقق…" : "تحققت من الحافلة")
                     .font(.headline)
                     .foregroundStyle(Color.danger)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(.white, in: RoundedRectangle(cornerRadius: 16))
             }
+            .disabled(isVerifying)
         }
         .foregroundStyle(.white)
         .padding(24)
@@ -37,6 +50,7 @@ struct ChildLeftOnBusAlertView: View {
 }
 
 #Preview {
-    ChildLeftOnBusAlertView(alert: DriverAlert(id: "preview", kind: .childLeftOnBus, studentName: "سارة", occurredAt: .now, absenceDate: nil), onDismiss: {})
+    ChildLeftOnBusAlertView(alert: DriverAlert(id: "preview", kind: .childLeftOnBus, studentName: "سلمان", occurredAt: .now, absenceDate: nil),
+                            verificationMessage: nil, isVerifying: false, onVerify: {})
         .previewEnvironment()
 }

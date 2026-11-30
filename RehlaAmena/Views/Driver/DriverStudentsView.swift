@@ -7,7 +7,7 @@ struct DriverStudentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("الغائبين اليوم عليهم علامة «غائب» — لا تتوقف عند بيوتهم")
+                Text("مكان كل طالب من قارئ باب الباص وبوابة المدرسة. الغائب عليه «غائب» — لا تتوقف عند بيته")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                 if let message = session.unassignedMessage, !session.isLoading {

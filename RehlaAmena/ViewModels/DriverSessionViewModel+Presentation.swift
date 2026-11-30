@@ -64,11 +64,17 @@ extension DriverSessionViewModel {
 
     private func makeDriverStudent(id: String, student: StudentProfile, isAbsent: Bool) -> DriverStudent {
         let parent = parents[student.parentId]
+        let timeline = StudentLocationResolver().timeline(of: id, passes: passes, day: DayFormatter.today)
+        let status = isAbsent
+            ? (title: GenderedWords(isFemale: student.isFemale).absentToday, kind: EventKind.info)
+            : timeline.location.status(isFemale: student.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
         return DriverStudent(id: id,
                              name: student.name,
                              grade: student.grade.map(Self.displayGrade),
                              stopName: stopNames[student.stopId],                      // الاسم من /data/stops
                              isAbsentToday: isAbsent,
+                             locationTitle: status.title,
+                             locationKind: status.kind,
                              parentName: parent?.name,
                              parentPhone: parent?.phone)
     }
@@ -83,13 +89,14 @@ extension DriverSessionViewModel {
     // الغياب + طفل داخل الحافلة، الأحدث أول
     var alerts: [DriverAlert] {
         let absenceAlerts = busAbsences.compactMap(makeAbsenceAlert)
-        let urgentAlerts = urgentEvents.map(makeUrgentAlert)
-        return (absenceAlerts + urgentAlerts).sorted { $0.occurredAt > $1.occurredAt }
+        let busAlerts = busEvents.map(makeBusAlert)
+        return (absenceAlerts + busAlerts).sorted { $0.occurredAt > $1.occurredAt }
     }
 
     var recentAlerts: [DriverAlert] {
         Array(alerts.prefix(Config.Display.driverHomeAlertsLimit))
     }
 
-    var urgentAlertsCount: Int { urgentEvents.count }   // للشارة على تبويب التنبيهات
+    // للشارة على تبويب التنبيهات: الطفل المنسي اللي ما انحل
+    var urgentAlertsCount: Int { busEvents.filter { $0.record.type == .childLeftOnBus && $0.record.resolvedAt == nil }.count }
 }

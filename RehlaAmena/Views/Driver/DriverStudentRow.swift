@@ -17,7 +17,7 @@ struct DriverStudentRow: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
-                AttendanceBadge(isAbsent: student.isAbsentToday)
+                LocationBadge(title: student.locationTitle, kind: student.locationKind)   // مكانه الحالي (أو غائب)
             }
             Divider()
             ParentContactRow(name: student.parentName, phone: student.parentPhone)
@@ -34,14 +34,13 @@ struct DriverStudentRow: View {
     }
 }
 
-// شارة حاضر / غائب (نفس شارة حالة الطالب عند المدرسة)
-private struct AttendanceBadge: View {
-    let isAbsent: Bool
-
-    private var kind: EventKind { isAbsent ? .warning : .safe }
+// شارة مكان الطالب (نفس شارة حالة الطالب عند المدرسة)
+private struct LocationBadge: View {
+    let title: String
+    let kind: EventKind
 
     var body: some View {
-        Text(isAbsent ? "غائب" : "حاضر")
+        Text(title)
             .font(.caption2.bold())
             .foregroundStyle(kind.color)
             .padding(.horizontal, 8)
