@@ -34,4 +34,5 @@ struct BusProfile: Codable {
 struct ParentProfile: Codable {
     let name: String                                   // الاسم
     let phone: String                                  // الجوال بأرقام إنجليزية (للاتصال)
+    let childIds: [String]?                            // أطفاله في /data/students
 }

@@ -69,7 +69,7 @@ extension DriverSessionViewModel {
         return DriverStudent(id: id,
                              name: student.name,
                              grade: student.grade.map(Self.displayGrade),
-                             stopName: student.stopName ?? stopNames[student.stopId],   // الاسم من /data/stops
+                             stopName: stopNames[student.stopId],                      // الاسم من /data/stops
                              isAbsentToday: isAbsent,
                              parentName: parent?.name,
                              parentPhone: parent?.phone)

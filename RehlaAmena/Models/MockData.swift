@@ -3,34 +3,9 @@ import Foundation                                      // نحتاجه للأن�
 // بيانات تجريبية مؤقتة، تنستبدل لاحقاً ببيانات الحساسات (البطاقة، الوزن، GPS)
 // ملف بيانات فقط — بدون أي منطق
 enum MockData {
-    // ===== هويات تجريبية للتنبيهات (لين يصير عندنا تسجيل دخول حقيقي) =====
-    static let currentParentId = "parent_um_sara"      // ولي الأمر اللي مسجّل دخول حاليًا
-
-    // طفل ولي الأمر الحالي — التنبيهات توصل له
-    static let demoStudentId = "student_sara"
-    static let demoStudent = StudentProfile(name: "سارة", parentId: currentParentId, busId: "bus_12", stopId: "stop_home_07", grade: "الثالث", stopName: "حي الملقا · المنزل")
-
-    // طفل لولي أمر ثاني — نستخدمه في العرض عشان نثبت إن التنبيه ما يوصل لغير صاحبه
-    static let otherStudentId = "student_reem"
-    static let otherStudent = StudentProfile(name: "ريم", parentId: "parent_um_reem", busId: "bus_12", stopId: "stop_home_03", grade: "الثالث", stopName: "حي الملقا · شارع الأمير")
-
-    // ===== بيانات عرض أولياء الأمور والطلاب (يكتبها DemoDataSeeder في Firebase) =====
-    static let demoBusId = "bus_12"                    // حافلة طلاب العرض — لازم تطابق busId سائق حقيقي في /data/drivers
-
-    static let seedParents: [String: ParentProfile] = [
-        currentParentId: ParentProfile(name: "أم سارة", phone: "0550001111"),
-        "parent_um_reem": ParentProfile(name: "أم ريم", phone: "0550002222"),
-        "parent_abu_leen": ParentProfile(name: "أبو لين", phone: "0550003333"),
-        "parent_um_yara": ParentProfile(name: "أم يارا", phone: "0550004444")
-    ]
-
-    // ثلاث طالبات في حافلة ١٢، وطالبة في حافلة ٧ (ما تظهر لسائق ١٢)
-    static let seedStudents: [String: StudentProfile] = [
-        demoStudentId: demoStudent,
-        otherStudentId: otherStudent,
-        "student_leen": StudentProfile(name: "لين", parentId: "parent_abu_leen", busId: demoBusId, stopId: "stop_home_05", grade: "الثاني", stopName: "حي الملقا · مسجد النور"),
-        "student_yara": StudentProfile(name: "يارا", parentId: "parent_um_yara", busId: "bus_7", stopId: "stop_home_21", grade: "الخامس", stopName: "حي النرجس")
-    ]
+    // ===== هوية ولي الأمر الحالي (لين يصير فيه تسجيل دخول حقيقي) =====
+    // ولي أمر حقيقي في /data/parents: أطفاله في childIds، وحافلتهم bus_1 (السائق 1001 وحافلة Wokwi)
+    static let currentParentId = "parent_01"
 
     // حالة الرحلة التجريبية: ركبت وجلست ولم تصل بعد (كانت LiveTrip.mock)
     static let liveTrip = LiveTrip(boarded: true, boardedAt: "٦:٤٢ ص", seated: true, seatedAt: "٦:٤٣ ص")

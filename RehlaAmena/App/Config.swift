@@ -129,16 +129,6 @@ enum TripEventField {
     static let timestamp = "timestamp"                     // وقت الحدث بالملي ثانية منذ ١٩٧٠
 }
 
-// أسماء حقول الطالب في /data/students/{studentId}
-enum StudentField {
-    static let name = "name"                               // اسم الطفل اللي يظهر في التنبيه
-    static let parentId = "parentId"                       // ولي الأمر صاحب الطفل
-    static let busId = "busId"                             // حافلته
-    static let stopId = "stopId"                           // محطته
-    static let grade = "grade"                             // صفه
-    static let stopName = "stopName"                       // اسم نقطة التوقف المعروض للسائق
-}
-
 // أسماء حقول بلاغ الغياب في /absences/{absenceId}
 enum AbsenceField {
     static let studentId = "studentId"                     // الطالب الغائب
@@ -159,12 +149,6 @@ enum SubstituteField {
     static let driverId = "driverId"                       // السائق البديل
     static let from = "from"                               // من يوم yyyy-MM-dd
     static let to = "to"                                   // إلى يوم yyyy-MM-dd (شامل)
-}
-
-// أسماء حقول ولي الأمر في /data/parents/{parentId}
-enum ParentField {
-    static let name = "name"                               // اسم ولي الأمر
-    static let phone = "phone"                             // جواله (للاتصال من شاشة السائق)
 }
 
 // أسماء حقول الرسالة في /messages

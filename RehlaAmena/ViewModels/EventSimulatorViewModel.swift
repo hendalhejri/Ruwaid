@@ -31,8 +31,7 @@ final class EventSimulatorViewModel: ObservableObject {
     private let absenceRegistry: AbsenceRegistry       // يكتب في /absences
     private let studentDirectory: StudentDirectory     // طلاب الحافلات
     private let driverDirectory: DriverDirectory       // الحافلات (عشان نلقى "حافلة ثانية")
-    private let demoDataSeeder: DemoDataSeeding        // طفل ولي الأمر التجريبي
-    private var isDemoDataReady = false                // جهزناها مرة وحدة؟
+    private let family: FamilyDirectory                // أطفال ولي الأمر الحالي
 
     convenience init(audience: SimulatorAudience) {
         self.init(audience: audience,
@@ -40,7 +39,7 @@ final class EventSimulatorViewModel: ObservableObject {
                   absenceRegistry: FirebaseAbsenceService(),
                   studentDirectory: FirebaseStudentService(),
                   driverDirectory: FirebaseDriverService(),
-                  demoDataSeeder: DemoDataSeeder())
+                  family: FamilyService())
     }
 
     init(audience: SimulatorAudience,
@@ -48,13 +47,13 @@ final class EventSimulatorViewModel: ObservableObject {
          absenceRegistry: AbsenceRegistry,
          studentDirectory: StudentDirectory,
          driverDirectory: DriverDirectory,
-         demoDataSeeder: DemoDataSeeding) {
+         family: FamilyDirectory) {
         self.audience = audience
         self.eventPublisher = eventPublisher
         self.absenceRegistry = absenceRegistry
         self.studentDirectory = studentDirectory
         self.driverDirectory = driverDirectory
-        self.demoDataSeeder = demoDataSeeder
+        self.family = family
     }
 
     // MARK: - نصوص الشاشة
@@ -84,21 +83,25 @@ final class EventSimulatorViewModel: ObservableObject {
 
     private func makeTargets() async throws -> [SimulatorTarget] {
         switch audience {
-        case .parent: parentTargets
+        case .parent: try await parentTargets()
         case .driver(let busId): try await driverTargets(currentBusId: busId)
         }
     }
 
-    // ولي الأمر: طفله التجريبي، وطفل ولي أمر ثاني
-    private var parentTargets: [SimulatorTarget] {
-        [
-            SimulatorTarget(id: MockData.demoStudentId, profile: MockData.demoStudent,
-                            title: "\(MockData.demoStudent.name) — طفلك",
-                            hint: "المفروض يطلع تنبيه خلال ثواني"),
-            SimulatorTarget(id: MockData.otherStudentId, profile: MockData.otherStudent,
-                            title: "\(MockData.otherStudent.name) — طفل ولي أمر آخر (اختبار)",
-                            hint: "المفروض ما يطلع تنبيه، لأن الطفل مو لك")
-        ]
+    // ولي الأمر: طفله الحقيقي، وطالب من نفس الحافلة لولي أمر ثاني
+    private func parentTargets() async throws -> [SimulatorTarget] {
+        guard let ownChild = try await family.children(ofParent: MockData.currentParentId).first else { return [] }
+        var targets = [SimulatorTarget(id: ownChild.id, profile: ownChild.profile,
+                                       title: "\(ownChild.profile.name) — طفلك",
+                                       hint: "المفروض يطلع تنبيه خلال ثواني")]
+        if let other = try await studentDirectory.students(onBus: ownChild.profile.busId)
+            .sorted(by: { $0.value.name < $1.value.name })
+            .first(where: { $0.value.parentId != MockData.currentParentId }) {
+            targets.append(SimulatorTarget(id: other.key, profile: other.value,
+                                           title: "\(other.value.name) — طفل ولي أمر آخر (اختبار)",
+                                           hint: "المفروض ما يطلع تنبيه، لأن الطفل مو لك"))
+        }
+        return targets
     }
 
     // السائق: طالب من حافلته، وطالب من أول حافلة ثانية
@@ -131,7 +134,6 @@ final class EventSimulatorViewModel: ObservableObject {
     func simulate(_ type: TripEventType) {
         guard let target = selectedTarget else { return }
         perform(success: "انرسل: \(type.simulatorTitle) — \(target.profile.name)") {
-            try await self.prepareDemoDataIfNeeded()
             try await self.eventPublisher.publish(type, studentId: target.id, busId: target.profile.busId, stopId: target.profile.stopId)
         }
     }
@@ -159,12 +161,5 @@ final class EventSimulatorViewModel: ObservableObject {
                 errorMessage = error.localizedDescription  // رسالة عربية من TripServiceError
             }
         }
-    }
-
-    // طفل ولي الأمر التجريبي لازم يكون في /data/students عشان فلترة ولي الأمر تشتغل (السائق يستخدم طلاب حقيقيين)
-    private func prepareDemoDataIfNeeded() async throws {
-        guard case .parent = audience, !isDemoDataReady else { return }
-        try await demoDataSeeder.seedDemoData()
-        isDemoDataReady = true
     }
 }

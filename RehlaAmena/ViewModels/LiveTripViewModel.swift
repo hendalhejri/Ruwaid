@@ -11,19 +11,22 @@ final class LiveTripViewModel: ObservableObject {
 
     private let tripService: TripRemoteService         // التواصل مع Firebase (protocol عشان نقدر نبدله)
     private let absenceRegistry: AbsenceRegistry       // بلاغات الغياب في /absences (يقراها السائق)
+    private let family: FamilyDirectory                // أطفال ولي الأمر الحالي (للبلاغ)
     private let errorLogger: ErrorLogging              // وين نسجل الأخطاء
 
     // الـ Services تنمرر في init (Dependency Injection)
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
-        self.init(tripService: FirebaseTripService(), absenceRegistry: FirebaseAbsenceService(), errorLogger: ConsoleErrorLogger())
+        self.init(tripService: FirebaseTripService(), absenceRegistry: FirebaseAbsenceService(), family: FamilyService(), errorLogger: ConsoleErrorLogger())
     }
 
     init(tripService: TripRemoteService,
          absenceRegistry: AbsenceRegistry,
+         family: FamilyDirectory,
          errorLogger: ErrorLogging) {
         self.tripService = tripService
         self.absenceRegistry = absenceRegistry
+        self.family = family
         self.errorLogger = errorLogger
     }
 
@@ -79,12 +82,13 @@ final class LiveTripViewModel: ObservableObject {
     }
 
     private func submitAbsence(tripName: String, reason: String, date: String) async {
-        let report = AbsenceReport(studentId: MockData.demoStudentId,         // طفل ولي الأمر الحالي
-                                   busId: MockData.demoStudent.busId,         // حافلته (عشان يوصل لسائقها)
-                                   date: date,
-                                   tripName: tripName,
-                                   reason: reason)
         do {
+            guard let child = try await family.children(ofParent: MockData.currentParentId).first else { return }   // أول طفل لولي الأمر
+            let report = AbsenceReport(studentId: child.id,                    // الطفل الحقيقي في /data/students
+                                       busId: child.profile.busId,             // حافلته (عشان يوصل لسائقها فقط)
+                                       date: date,
+                                       tripName: tripName,
+                                       reason: reason)
             try await absenceRegistry.submit(report)
         } catch {
             record(error, context: "إرسال بلاغ الغياب")

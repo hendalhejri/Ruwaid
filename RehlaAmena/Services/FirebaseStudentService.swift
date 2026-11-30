@@ -1,10 +1,9 @@
 import Foundation                                      // الأنواع الأساسية
 
-// يقرأ ويكتب بيانات الطلاب في /data/students
+// يقرأ بيانات الطلاب من /data/students
 protocol StudentDirectory {
     func student(withId studentId: String) async throws -> StudentProfile?       // nil لو الطالب مو موجود
     func students(onBus busId: String) async throws -> [String: StudentProfile]  // طلاب حافلة وحدة فقط (مفتاح = studentId)
-    func saveStudent(_ profile: StudentProfile, withId studentId: String) async throws   // للمحاكاة: نجهز الأطفال التجريبيين
 }
 
 final class FirebaseStudentService: StudentDirectory {
@@ -36,19 +35,6 @@ final class FirebaseStudentService: StudentDirectory {
         cache.merge(onBus) { _, fresh in fresh }                         // نحدّث النسخة المحفوظة
         return onBus
     }
-
-    func saveStudent(_ profile: StudentProfile, withId studentId: String) async throws {
-        var body: [String: Any] = [
-            StudentField.name: profile.name,           // الاسم
-            StudentField.parentId: profile.parentId,   // ولي الأمر
-            StudentField.busId: profile.busId,         // الحافلة
-            StudentField.stopId: profile.stopId        // المحطة
-        ]
-        if let grade = profile.grade { body[StudentField.grade] = grade }            // الصف (لو موجود)
-        if let stopName = profile.stopName { body[StudentField.stopName] = stopName } // اسم نقطة التوقف (لو موجود)
-        try await client.send(body, to: FirebasePath.item(studentId, in: Config.Firebase.studentsPath), method: .put)   // PUT: نكتب الطالب كامل
-        cache[studentId] = profile                                       // نحدّث النسخة المحفوظة
-    }
 }
 
 // شكل الطالب في Firebase: grade ينحفظ رقم (2)، والمعرّفات ممكن تكون أرقام أو نصوص
@@ -58,14 +44,12 @@ private struct FirebaseStudentRecord: Decodable {
     let busId: FlexibleString                          // الحافلة
     let stopId: FlexibleString?                        // المحطة (اختياري)
     let grade: FlexibleString?                         // الصف: 2 أو "الثالث"
-    let stopName: String?                              // اسم المحطة لو انحفظ مع الطالب
 
     var profile: StudentProfile {
         StudentProfile(name: name,
                        parentId: parentId.value,
                        busId: busId.value,
                        stopId: stopId?.value ?? "",   // بدون محطة = نص فاضي (ما يطابق أي اسم في /data/stops)
-                       grade: grade?.value,
-                       stopName: stopName)
+                       grade: grade?.value)
     }
 }
