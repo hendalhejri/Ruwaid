@@ -1,0 +1,137 @@
+import XCTest                                         // إطار الاختبارات
+@testable import RehlaAmena
+
+// السائق يشوف ويستقبل تنبيهات حافلته الحالية فقط — نختبر DriverSessionViewModel الحقيقي فوق Firebase وهمي
+@MainActor
+final class DriverEventFilteringTests: XCTestCase {
+    private var client: FakeFirebaseClient!            // Firebase وهمي
+    private var notifier: RecordingNotifier!           // التنبيهات اللي طلعت
+    private var logger: RecordingLogger!               // الأخطاء
+
+    override func setUp() async throws {
+        client = FakeFirebaseClient()
+        notifier = RecordingNotifier()
+        logger = RecordingLogger()
+        client.responses["/data/students.json"] = Fixture.studentsJSON
+        client.responses["/data/drivers/driver_1.json"] = #"{"code": "1001", "name": "سالم"}"#
+        client.responses["/data/drivers/driver_4.json"] = #"{"code": 1004, "name": "خالد", "isSubstitute": true}"#
+    }
+
+    // جلسة سائق بالخدمات الحقيقية فوق الـ client الوهمي
+    private func makeSession(driverId: String) -> DriverSessionViewModel {
+        DriverSessionViewModel(driverId: driverId,
+                               driverDirectory: FirebaseDriverService(client: client),
+                               assignmentResolver: BusAssignmentResolver(),
+                               studentDirectory: FirebaseStudentService(client: client),
+                               parentDirectory: FirebaseParentService(client: client),
+                               placesDirectory: FirebasePlacesService(client: client),
+                               absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
+                               eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                               notifier: notifier,
+                               errorLogger: logger)
+    }
+
+    private func setBuses(bus1Substitute: (String, String, String) = ("", "", "")) {
+        client.responses["/data/buses.json"] = Fixture.collection([
+            "bus_1": Fixture.busJSON(primary: "driver_1", substitute: bus1Substitute),
+            "bus_2": Fixture.busJSON(primary: "driver_2")
+        ])
+    }
+
+    // MARK: - الأحداث
+
+    func testDriverIsNotifiedOnlyForUrgentEventsOnOwnBus() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()                         // أول دورة: تحميل + أول قراءة (المؤشر يبدأ)
+
+        let now = Fixture.nowMilliseconds
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: now),        // حافلتي + عاجل ✓
+            "e2": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_03", busId: "bus_2", timestamp: now + 1),    // حافلة ثانية ✗
+            "e3": Fixture.eventJSON(type: "boarded", studentId: "student_02", busId: "bus_1", timestamp: now + 2)            // مو عاجل ✗
+        ])
+        await session.refresh()                         // دورة ثانية: الأحداث الجديدة
+
+        XCTAssertEqual(notifier.sent.map(\.id), ["e1"], "يوصل تنبيه حافلتي العاجل فقط")
+        XCTAssertTrue(notifier.sent.first?.isUrgent ?? false, "طفل داخل الحافلة = .timeSensitive")
+        XCTAssertTrue(notifier.sent.first?.body.contains("سلمان العبدالله") ?? false, "التنبيه باسم الطفل")
+        XCTAssertEqual(session.urgentEvents.map(\.id), ["e1"])
+        XCTAssertEqual(session.activeUrgentAlert?.id, "e1", "الشاشة الحمراء تطلع")
+    }
+
+    func testDriverRosterContainsOnlyOwnBusStudents() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        XCTAssertEqual(Set(session.roster.keys), ["student_01", "student_02", "student_07"], "طلاب bus_1 فقط")
+        XCTAssertEqual(session.students.first { $0.id == "student_01" }?.grade, "٢", "الصف الرقمي ينقرى ويظهر بالعربي")
+    }
+
+    // MARK: - السائق البديل
+
+    func testReplacedPrimaryDriverSeesNoStudentsOrAlerts() async {
+        setBuses(bus1Substitute: ("driver_4", Fixture.day(0), Fixture.day(6)))
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: Fixture.nowMilliseconds)
+        ])
+        await session.refresh()
+
+        XCTAssertTrue(session.roster.isEmpty, "السائق المستبدل ما يشوف الطلاب")
+        XCTAssertTrue(notifier.sent.isEmpty, "وما يوصله أي تنبيه")
+        XCTAssertTrue(session.unassignedMessage?.hasPrefix("تم تكليف سائق بديل لحافلتك حتى") ?? false)
+    }
+
+    func testSubstituteSeesAssignedBusAndBadge() async {
+        setBuses(bus1Substitute: ("driver_4", Fixture.day(0), Fixture.day(6)))
+        let session = makeSession(driverId: "driver_4")
+        await session.refresh()
+        XCTAssertEqual(session.busId, "bus_1")
+        XCTAssertEqual(Set(session.roster.keys), ["student_01", "student_02", "student_07"])
+        XCTAssertTrue(session.substituteBadgeText?.hasPrefix("سائق بديل حتى") ?? false)
+    }
+
+    func testSubstituteDoesNotSeeAbsencesFromBeforeAssignment() async {
+        setBuses(bus1Substitute: ("driver_4", Fixture.day(0), Fixture.day(6)))
+        let session = makeSession(driverId: "driver_4")
+        await session.refresh()
+        client.responses["/absences.json"] = Fixture.collection([
+            "a_old": Fixture.absenceJSON(studentId: "student_01", busId: "bus_1", date: Fixture.day(-1), createdAt: Fixture.yesterdayMilliseconds),   // قبل التكليف ✗
+            "a_new": Fixture.absenceJSON(studentId: "student_02", busId: "bus_1", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds),          // ✓
+            "a_bus2": Fixture.absenceJSON(studentId: "student_03", busId: "bus_2", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds)          // حافلة ثانية ✗
+        ])
+        await session.refresh()
+
+        XCTAssertEqual(session.alerts.map(\.id), ["a_new"])
+        XCTAssertEqual(notifier.sent.map(\.id), ["a_new"])
+    }
+
+    func testUnassignedSubstituteSeesNothing() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_4")
+        await session.refresh()
+        XCTAssertNil(session.busId)
+        XCTAssertEqual(session.unassignedMessage, "لا توجد حافلة مسندة لك اليوم")
+        XCTAssertTrue(session.roster.isEmpty)
+    }
+
+    // MARK: - الغياب
+
+    func testAbsenceTodayMarksStudentAbsentAndNotifiesDriver() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/absences.json"] = Fixture.collection([
+            "a1": Fixture.absenceJSON(studentId: "student_02", busId: "bus_1", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds)
+        ])
+        await session.refresh()
+
+        XCTAssertEqual(session.students.first { $0.id == "student_02" }?.isAbsentToday, true)
+        XCTAssertEqual(session.absentTodayCount, 1)
+        XCTAssertEqual(session.presentTodayCount, 2)
+        XCTAssertEqual(notifier.sent.first?.body, "دانة العبدالله غائب اليوم")
+        XCTAssertFalse(notifier.sent.first?.isUrgent ?? true, "الغياب مو عاجل")
+    }
+}

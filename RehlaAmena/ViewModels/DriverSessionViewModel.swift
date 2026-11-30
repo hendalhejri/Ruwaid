@@ -114,8 +114,9 @@ final class DriverSessionViewModel: ObservableObject {
 
     // MARK: - الدورة
 
-    // التكليف يتغير من إدارة المدرسة (أو المحاكاة) في أي لحظة، فنتحقق منه كل دورة
-    private func refresh() async {
+    // دورة وحدة: التكليف يتغير من إدارة المدرسة (أو المحاكاة) في أي لحظة، فنتحقق منه كل دورة
+    // مو private عشان الاختبارات تشغّل دورة وحدة بدل الحلقة اللانهائية
+    func refresh() async {
         do {
             try await syncAssignment()
         } catch {

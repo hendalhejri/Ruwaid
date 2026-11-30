@@ -42,7 +42,7 @@ final class NotificationsViewModel: ObservableObject {
         await requestAuthorization()
         guard Config.Firebase.isConfigured else { return }   // بدون Firebase ما فيه أحداث
         while !Task.isCancelled {
-            await checkForNewEvents()                          // فحص واحد
+            await processNewEvents()                           // فحص واحد
             guard await waitForNextCheck() else { return }     // انلغت المهمة
         }
     }
@@ -69,8 +69,8 @@ final class NotificationsViewModel: ObservableObject {
 
     // MARK: - معالجة الأحداث
 
-    // يقرأ الأحداث الجديدة ويعالجها بالترتيب
-    private func checkForNewEvents() async {
+    // فحص واحد: يقرأ الأحداث الجديدة ويعالجها بالترتيب (مو private عشان الاختبارات تشغّل دورة وحدة)
+    func processNewEvents() async {
         do {
             for event in try await eventFeed.fetchNewEvents() {
                 await handle(event)                    // كل حدث لحاله: فشل واحد ما يوقف الباقي

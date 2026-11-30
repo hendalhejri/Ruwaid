@@ -6,6 +6,35 @@
 
 ---
 
+### الصورة الكاملة: من الحساس إلى التنبيه
+
+```
+ ┌──────────────── الحافلة (ESP32 / Wokwi) ────────────────┐
+ │  قارئ UHF (هوية الطالب من بعيد)   PIR خارجي + داخلي (الاتجاه) │
+ │  HX711 + load cell (وزن المقاعد)  زر «إنهاء الرحلة»         │
+ └───────────────────────────┬──────────────────────────────┘
+                             │ HTTPS REST
+                             │ POST /events {type, studentId, busId, stopId, timestamp}
+                             │ PATCH /data/students/{id} {status}
+                             ▼
+ ┌───────────────── Firebase Realtime Database ─────────────────┐
+ │ /events   /absences   /data/{students, parents, drivers,       │
+ │                              buses, stops, schools}   /trip    │
+ └──────────────┬─────────────────────────────────┬───────────────┘
+                │ كل ٣ ثواني (REST)                │ كل ٣ ثواني
+                ▼                                  ▼
+ ┌──── تطبيق ولي الأمر ────┐          ┌───────── تطبيق السائق ─────────┐
+ │ NotificationsViewModel   │          │ DriverSessionViewModel          │
+ │  أطفال parent_01 فقط      │          │  حافلة اليوم فقط (أساسي/بديل)    │
+ └───────────┬──────────────┘          └───────────────┬────────────────┘
+             └──────────────┬──────────────────────────┘
+                            ▼
+              NotificationSending (LocalNotificationService)
+                 بانر + صوت · العاجل .timeSensitive · شاشة حمراء للسائق
+```
+
+---
+
 ## ١. هيكل المشروع
 
 ```
@@ -36,7 +65,7 @@ RehlaAmena/
 │   ├── FirebasePlacesService.swift protocol PlacesDirectory (المحطات والمدارس)
 │   ├── FirebaseParentService.swift protocol ParentDirectory
 │   ├── FirebaseAbsenceService.swift protocol AbsenceRegistry
-│   ├── DemoDataSeeder.swift        protocol DemoDataSeeding (بيانات العرض)
+│   ├── FamilyService.swift         protocol FamilyDirectory (أطفال ولي الأمر)
 │   ├── NewItemsFilter.swift · Skippable.swift · FlexibleString.swift · FirebasePath.swift · DayFormatter.swift
 │   ├── NotificationService.swift   protocol NotificationSending + willPresent
 │   ├── EventCursorStore.swift      protocol EventCursorStoring (آخر timestamp)
@@ -66,6 +95,16 @@ RehlaAmena/
 │   └── Components/      مكوّنات مشتركة (AlertCard, EventRow, LiveBadge, Theme ...)
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
+
+RehlaAmenaTests/         اختبارات XCTest (٢٤ اختبار)
+├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
+├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
+└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift
+
+ESP32/
+├── Wokwi/               sketch.ino · diagram.json · libraries.txt (محاكاة الحساسات)
+├── RehlaAmena/          الكود الأول للقطع الحقيقية (RC522)
+└── WOKWI_STEPS.md       خطوات التشغيل والسيناريوهات
 ```
 
 مجلد `RehlaAmena` في Xcode مجلد متزامن (File System Synchronized Group)، فأي ملف ينحط داخله ينضاف للـ Target تلقائيًا. ملفات Swift تروح للـ Sources، والـ CSV والأصول تروح لـ Copy Bundle Resources.
@@ -284,16 +323,16 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 ```
 /events/{eventId}
     type:      "boarded" | "droppedAtSchool" | "droppedAtHome" | "childLeftOnBus" | "busApproaching"
-    studentId: "student_sara"
-    busId:     "bus_12"
-    stopId:    "stop_home_07"
+    studentId: "student_01"
+    busId:     "bus_1"
+    stopId:    "stop_10"
     timestamp: 1764400000000      ← ملي ثانية منذ ١٩٧٠ (المحاكاة تستخدم وقت الخادم {".sv":"timestamp"})
 
 /data/students/{studentId}
-    name:      "سارة"
-    parentId:  "parent_um_sara"
-    busId:     "bus_12"
-    stopId:    "stop_home_07"
+    name:      "سلمان العبدالله"
+    parentId:  "parent_01"
+    busId:     "bus_1"
+    stopId:    "stop_10"
 ```
 
 | النوع | نص التنبيه | الأولوية |
@@ -377,7 +416,10 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 /data/buses/{busId}        { plate, schoolId, primaryDriverId, studentCount,
                              substitute: { driverId, from, to } }   ← "" = ما فيه بديل
 /data/parents/{parentId}   { name, phone }
-/data/students/{studentId} { name, parentId, busId, stopId, grade, stopName }
+/data/students/{studentId} { name, parentId, busId, stopId, grade, status, tagId }
+/data/parents/{parentId}   { name, phone, childIds }
+/data/stops/{stopId}       { name, lat, lng }      ← اسم نقطة التوقف
+/data/schools/{schoolId}   { name, ... }           ← اسم المدرسة
 /absences/{absenceId}      { studentId, busId, date: "yyyy-MM-dd", reason?, trip, createdAt }
 ```
 
@@ -424,7 +466,7 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 
 ### بيانات العرض
 
-السائقين والحافلات بيانات حقيقية في Firebase، و`DemoDataSeeder` ما يلمسها. هو يكتب بس ٤ أولياء أمور و٤ طالبات: ثلاث في `bus_12` ووحدة في `bus_7`، عشان نثبت الفلترة. يشتغل مع أول ضغطة في شاشة المحاكاة. عشان تظهر الطالبات عند سائق، لازم `busId` حقه يكون `bus_12`.
+كل البيانات في `/data` (سائقين، حافلات، طلاب، أولياء أمور، محطات، مدارس) وهمية ومرفوعة يدويًا في Firebase، والتطبيق يقراها كما هي وما يكتب فيها. الكتابات الوحيدة: `/events` و`/absences` و`/data/students/{id}/status` (من ESP32) و`/data/buses/{id}/substitute` (من شاشة المحاكاة كإدارة المدرسة).
 
 ---
 
@@ -499,11 +541,42 @@ DriverSessionViewModel (كل ٣ ثواني)
 
 ---
 
-## ٧. ملاحظات
+## ٧. الأدوار ومبدأ أقل صلاحية (Least Privilege)
+
+كل دور ياخذ أقل بيانات يحتاجها عشان يسوي شغله، والفلترة تصير **قبل** ما توصل البيانات للشاشة: في الـ Service والـ ViewModel.
+
+| الدور | يشوف | ما يشوف | وين تنطبّق |
+|---|---|---|---|
+| **ولي الأمر** | تنبيهات أطفاله (`parentId` = هويته)، وبلاغات غيابهم | أطفال غيره وأحداثهم | `NotificationsViewModel.belongsToCurrentParent` |
+| **السائق الأساسي** | طلاب حافلته اليوم، وأولياء أمورهم وأرقامهم، وغيابهم، وأحداث «طفل داخل الحافلة» لحافلته | باقي الحافلات. ولو فيه بديل مكانه اليوم: **لا شيء** | `BusAssignmentResolver` ← `students(onBus:)` و`fetchAbsenceUpdate(forBus:)` وفلترة الأحداث |
+| **السائق البديل** | الحافلة المكلّف فيها فقط، وفي فترة التكليف فقط، وتنبيهاتها من بداية تكليفه | تاريخ الحافلة قبل تكليفه، وأي حافلة ثانية | نفس الشي + `isWithinAssignment` |
+| **المدرسة** | كل الباصات والطلاب (لوحة تجريبية) | — | — |
+| **إدارة المدرسة** (نموذج: صفحة المحاكاة) | تكليف وإلغاء السائق البديل | — | تظهر في Debug فقط |
+
+مثال: لما ينكلّف بديل، السائق الأساسي **يفقد** صلاحية حافلته خلال ٣ ثواني، حتى لو التطبيق مفتوح، لأن التكليف ينفحص كل دورة. كل هذا مغطى باختبارات `DriverEventFilteringTests`.
+
+---
+
+## ٨. حدود النموذج الأولي
+
+- **قواعد Firebase مفتوحة (Security Rules):** أي أحد عنده الرابط يقدر يقرأ ويكتب، وهذا مقبول هنا **لأن كل البيانات وهمية** (الأسماء فيها «(وهمي)»). الصلاحيات أعلاه تنطبّق داخل التطبيق. في المنتج الحقيقي لازم:
+  1. **Firebase Auth** لتسجيل دخول حقيقي (ولي أمر، وسائق، وإدارة).
+  2. **Security Rules** تطبّق نفس القواعد على الخادم، مثلًا السائق ما يقرأ `/data/students/{id}` إلا لو `busId` = حافلته المكلّف فيها اليوم.
+  3. نقل الكتابة على `/events` لحساب جهاز ESP32 خاص.
+- **هوية المستخدم تجريبية:** ولي الأمر ثابت `parent_01`، والسائق يدخل برمز بدون كلمة مرور.
+- **التنبيهات محلية:** توصل والتطبيق مفتوح أو في الخلفية لفترة قصيرة بس (شوفي «خطة الترقية إلى Push» فوق).
+- **بيانات Geolife:** رحلة «إعادة رحلة حقيقية» مأخوذة من بيانات **Geolife (Microsoft Research) في بكين**، **للاختبار فقط**، عشان نجرب الخريطة بحركة GPS حقيقية. ما تمثل مسارات الرياض.
+- **شاشات ولي الأمر والمدرسة:** نصوصها من تصميم Sketch وبيانات تجريبية (`MockData`، مثل «سارة أحمد»). التنبيهات والغياب بس هي اللي مربوطة بالبيانات الحقيقية.
+- **الوضع الداكن:** التطبيق مثبّت على الفاتح لأن التصميم ما فيه ألوان داكنة.
+- **Wokwi:** يمثّل قارئ UHF بأزرار، لأن المحاكي ما فيه قارئ UHF.
+
+---
+
+## ٩. ملاحظات
 
 - **الوضع الداكن:** التطبيق مثبّت على المظهر الفاتح (`UIUserInterfaceStyle = Light` في إعدادات الـ Target)، لأن تصميم Sketch ألوانه ثابتة للوضع الفاتح. بدون هذا الإعداد، أي نص بدون لون صريح يصير أبيض على الخلفيات البيضاء الثابتة. ونص الحقول وعناوينها بلون ثابت `textPrimary` (`inputTextStyle()`). لو تبين وضع داكن حقيقي، يحتاج تصميم ألوان داكنة للهوية أول.
 - ‏`isLive` في `LiveTripViewModel` غير مستخدم في الشاشات حاليًا، وتُرك عمدًا لاستخدامه لاحقًا مع حساسات ESP32.
 - الأرقام داخل الـ Views (المسافات والأحجام وزوايا الحواف) قيم تصميم مأخوذة من ملف Sketch، فبقيت في مكانها جنب الشاشة اللي تستخدمها.
 - ‏`MapScreen` يستخدم `CLLocationCoordinate2D` لأن مكتبة MapKit تطلبه. التحويل من `Coordinate` يصير داخل الشاشة فقط، وما فيه أي منطق GPS في الـ Views.
-- الأزرار المؤقتة «وضع الباص» و«إعادة رحلة حقيقية» في `WelcomeView`، وقسم «أدوات العرض (مؤقت)» في إعدادات ولي الأمر، كلها لازم تنحذف قبل التسليم النهائي.
-- هوية ولي الأمر الحالي (`MockData.currentParentId`) تجريبية لين يصير عندنا تسجيل دخول حقيقي.
+- الأزرار المؤقتة «وضع الباص» و«إعادة رحلة حقيقية» في `WelcomeView` لازم تنحذف قبل نسخة المتجر. صفحة «محاكاة الأحداث» تظهر في نسخة Debug بس (`#if DEBUG`)، فما تنبني في Release.
+- هوية ولي الأمر الحالي (`MockData.currentParentId = parent_01`) ثابتة لين يصير عندنا تسجيل دخول حقيقي.
