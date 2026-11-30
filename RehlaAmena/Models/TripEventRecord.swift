@@ -1,10 +1,8 @@
 import Foundation                                      // نحتاجه لـ Codable
 
 // نوع حدث الرحلة كما ينكتب في /events — القيم النصية هي اللي تنحفظ في Firebase
+// (الركوب والنزول والدخول والخروج صارت مرورات في /checkpoints، مو أحداث هنا)
 enum TripEventType: String, Codable, CaseIterable {
-    case boarded                                       // ركب الحافلة
-    case droppedAtSchool                               // نزل عند المدرسة
-    case droppedAtHome                                 // نزل عند البيت
     case childLeftOnBus                                // بقي داخل الحافلة بعد انتهاء الرحلة (عاجل)
     case busApproaching                                // الحافلة قربت من المحطة
     case childLeftOnBusEscalated                       // السائق ما تحقق خلال المهلة → للمدرسة وولي الأمر

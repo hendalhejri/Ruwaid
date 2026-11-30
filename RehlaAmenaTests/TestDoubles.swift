@@ -88,6 +88,11 @@ enum Fixture {
         #"{"type": "\#(type)", "studentId": "\#(studentId)", "busId": "\#(busId)", "stopId": "stop_10", "timestamp": \#(timestamp)}"#
     }
 
+    // مرور في /checkpoints
+    static func passJSON(student: String, _ checkpoint: String, _ direction: String, timestamp: Double) -> String {
+        #"{"studentId": "\#(student)", "checkpoint": "\#(checkpoint)", "direction": "\#(direction)", "busId": "bus_1", "schoolId": "school_1", "timestamp": \#(timestamp)}"#
+    }
+
     // بلاغ في /absences
     static func absenceJSON(studentId: String, busId: String, date: String, createdAt: Double) -> String {
         #"{"studentId": "\#(studentId)", "busId": "\#(busId)", "date": "\#(date)", "createdAt": \#(createdAt)}"#

@@ -91,6 +91,7 @@ enum Config {
         static let recentFetchLimit = 50                   // نقرأ آخر ٥٠ حدث فقط في كل فحص (ما نحمّل التاريخ كامل)
         static let orderByKeyValue = "\"$key\""            // ترتيب بالمفتاح: ما يحتاج .indexOn في قواعد Firebase
         static let parentCursorKey = "events.lastSeenTimestamp"        // آخر حدث شافه ولي الأمر (نفس المفتاح القديم عشان ما يتكرر شي)
+        static let parentCheckpointCursorKey = "checkpoints.parent.lastSeenTimestamp"   // آخر مرور شافه ولي الأمر
         static let driverCursorKey = "events.driver.lastSeenTimestamp" // آخر حدث شافه السائق (منفصل عن ولي الأمر على نفس الجهاز)
     }
 

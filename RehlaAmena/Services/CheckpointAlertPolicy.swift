@@ -42,7 +42,6 @@ struct CheckpointAlertPolicy {
         case .anomaly: [.driver, .school]
         case .missedSchoolEntry, .missedBusBoarding: [.parent, .school]
         case .busApproaching: [.parent]
-        case .boarded, .droppedAtSchool, .droppedAtHome: [.parent]                 // الأنواع القديمة (صارت من /checkpoints)
         }
     }
 

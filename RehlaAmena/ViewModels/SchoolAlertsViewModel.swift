@@ -53,10 +53,10 @@ final class SchoolAlertsViewModel: ObservableObject {
         guard !events.isEmpty else { return [] }       // ما نطلب الطلاب لو ما فيه تنبيهات
         let students = try await studentDirectory.allStudents()
         let buses = try await driverDirectory.allBuses()
-        return events.compactMap { event in
-            guard let student = students[event.record.studentId] else { return nil }   // طالب غير معروف = نتجاوزه
-            let busLabel = buses[student.busId]?.plate ?? student.busId
-            return UrgentAlertFactory.schoolAlert(student: student, busLabel: busLabel)
+        return events.map { event in
+            let student = students[event.record.studentId]                              // nil = وزن بدون طالب معروف
+            let busId = event.record.busId ?? student?.busId ?? ""
+            return UrgentAlertFactory.schoolAlert(for: event.record.type, student: student, busLabel: buses[busId]?.plate ?? busId)
         }
     }
 

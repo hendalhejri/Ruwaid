@@ -27,7 +27,6 @@ extension FamilyViewModel {
                      school: profile.schoolId.flatMap { schoolNames[$0] } ?? "",
                      bus: buses[profile.busId]?.plate ?? profile.busId,                // لوحة الحافلة
                      card: profile.tagId.map { "مفعّلة · \($0)" } ?? "غير مسجّلة",     // بطاقة UHF
-                     seat: "غير محدد",                                                 // ما فيه رقم مقعد في /data
                      pickup: stopNames[profile.stopId] ?? "")                          // اسم الحي
     }
 
@@ -39,60 +38,58 @@ extension FamilyViewModel {
         return "الصف \(names[number - 1])"
     }
 
-    // MARK: - حالة الطفل اليوم
+    // MARK: - المكان والخط الزمني (من /checkpoints)
+
+    // سلسلة مرور الطفل اليوم → مكانه الحالي وانتقالاته
+    func timeline(ofChild id: String) -> LocationTimeline {
+        StudentLocationResolver().timeline(of: id, passes: passes, day: DayFormatter.today)
+    }
 
     // نص الحالة ونوعها (اللون) لبطاقة الطفل وملفه
     func status(ofChild id: String) -> (title: String, kind: EventKind) {
         guard let child = children.first(where: { $0.id == id }) else { return ("", .info) }
-        let words = GenderedWords(isFemale: child.profile.isFemale)
-        if isAbsentToday(id) { return (words.absentToday, .info) }
-        switch lastEventToday(of: id)?.record.type {
-        case .droppedAtHome: return (words.arrivedHome, .safe)
-        case .droppedAtSchool: return (words.arrivedSchool, .safe)
-        default: break
-        }
-        switch child.profile.status {
-        case StudentStatusValue.onBus: return ("في الباص", .safe)
-        case StudentStatusValue.atSchool: return (words.arrivedSchool, .safe)
-        default: return (words.notBoarded, .info)
+        if isAbsentToday(id) { return (GenderedWords(isFemale: child.profile.isFemale).absentToday, .info) }
+        let timeline = timeline(ofChild: id)
+        return timeline.location.status(isFemale: child.profile.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
+    }
+
+    // ثلاث خطوات بالنقاط: الذهاب 🚌 ركب → 🚌 نزل → 🏫 دخل المدرسة ، وبعد ما يطلع: 🏫 طلع → 🚌 ركب → 🏠 وصل البيت
+    func steps(ofChild id: String) -> [TripStepInfo] {
+        let transitions = timeline(ofChild: id).transitions
+        let isReturnLeg = transitions.contains { $0.to == .offSchool }
+        let stages = isReturnLeg ? Self.returnStages : Self.morningStages
+        return stages.enumerated().map { index, stage in
+            let reachedAt = transitions.last { $0.to == stage.location }       // آخر مرة وصل لهالمكان
+            let time = reachedAt.map { Date(millisecondsSince1970: $0.timestamp).arabicShortTime }
+            return TripStepInfo(number: index + 1, title: stage.title, time: time ?? "لم يمر بعد", isDone: reachedAt != nil)
         }
     }
 
-    // خطوات الرحلة الثلاث في بطاقة الطفل (من أحداث اليوم و status)
-    func steps(ofChild id: String) -> [TripStepInfo] {
-        let boardedAt = timeToday(of: id, type: .boarded)
-        let arrivedAt = timeToday(of: id, type: .droppedAtSchool)
-        let status = children.first { $0.id == id }?.profile.status
-        let isOnBusOrArrived = status == StudentStatusValue.onBus || status == StudentStatusValue.atSchool || arrivedAt != nil
-        return [
-            TripStepInfo(number: 1, title: "ركوب الباص",
-                         time: boardedAt.map { "\($0) · بالبطاقة" } ?? "بانتظار البطاقة",
-                         isDone: boardedAt != nil || isOnBusOrArrived),
-            TripStepInfo(number: 2, title: "تأكيد الجلوس",
-                         time: isOnBusOrArrived ? "مؤكد · حساس الوزن" : "بانتظار الحساس",
-                         isDone: isOnBusOrArrived),
-            TripStepInfo(number: 3, title: "الوصول للمدرسة",
-                         time: arrivedAt ?? "متوقع ٧:١٥ ص",
-                         isDone: arrivedAt != nil || status == StudentStatusValue.atSchool)
-        ]
+    // خطوة في الخط الزمني: عنوانها والمكان اللي يكمّلها
+    private struct TimelineStage {
+        let title: String
+        let location: StudentLocation
     }
+
+    private static let morningStages = [
+        TimelineStage(title: "🚌 ركب", location: .onBus(.toSchool)),
+        TimelineStage(title: "🚌 نزل", location: .offBus),
+        TimelineStage(title: "🏫 دخل المدرسة", location: .atSchool)
+    ]
+
+    private static let returnStages = [
+        TimelineStage(title: "🏫 طلع", location: .offSchool),
+        TimelineStage(title: "🚌 ركب", location: .onBus(.toHome)),
+        TimelineStage(title: "🏠 وصل البيت", location: .home)
+    ]
 
     private func isAbsentToday(_ id: String) -> Bool {
         absences.contains { $0.record.studentId == id && $0.record.date == DayFormatter.today }
     }
 
-    private func lastEventToday(of id: String) -> IdentifiedTripEvent? {
-        eventsOn(day: DayFormatter.today).last { $0.record.studentId == id }
-    }
-
-    private func timeToday(of id: String, type: TripEventType) -> String? {
-        eventsOn(day: DayFormatter.today).last { $0.record.studentId == id && $0.record.type == type }
-            .map { Date(millisecondsSince1970: $0.record.timestamp).arabicShortTime }
-    }
-
     // MARK: - النشاطات
 
-    // نشاطات اليوم لكل الأطفال، الأحدث أول
+    // نشاطات اليوم لكل الأطفال (مرور + تنبيهات)، الأحدث أول
     var todayEvents: [TripEvent] { activity(on: DayFormatter.today) }
 
     // نشاطات أمس (قسم "أمس" في التنبيهات)
@@ -102,45 +99,50 @@ extension FamilyViewModel {
     var recentEvents: [TripEvent] { Array(todayEvents.prefix(Config.Display.homeRecentEventsLimit)) }
 
     private func activity(on day: String) -> [TripEvent] {
-        eventsOn(day: day).reversed().compactMap(makeTripEvent)
-    }
-
-    private func eventsOn(day: String) -> [IdentifiedTripEvent] {
-        events.filter { DayFormatter.string(from: Date(millisecondsSince1970: $0.record.timestamp)) == day }
-    }
-
-    // حدث Firebase → صف نشاط (بتصريف حسب جنس الطفل)
-    private func makeTripEvent(_ event: IdentifiedTripEvent) -> TripEvent? {
-        guard let child = children.first(where: { $0.id == event.record.studentId }) else { return nil }
-        let name = child.profile.name.components(separatedBy: " ").first ?? child.profile.name   // الاسم الأول
-        let words = GenderedWords(isFemale: child.profile.isFemale)
-        let time = Date(millisecondsSince1970: event.record.timestamp).arabicShortTime
-        switch event.record.type {
-        case .boarded:
-            return TripEvent(icon: "creditcard", title: "\(words.boarded) \(name) الباص", detail: words.cardReadAtDoor, time: time, kind: .info)
-        case .droppedAtSchool:
-            return TripEvent(icon: "graduationcap", title: "\(words.arrived) \(name) المدرسة", detail: "\(words.arrived) بسلام", time: time, kind: .safe)
-        case .droppedAtHome:
-            return TripEvent(icon: "house.fill", title: "\(words.arrived) \(name) البيت", detail: "\(words.arrived) بسلام", time: time, kind: .safe)
-        case .busApproaching:
-            return TripEvent(icon: "bus", title: "الحافلة قريبة من محطة \(name)", detail: "على بعد دقائق", time: time, kind: .info)
-        case .childLeftOnBus:
-            return TripEvent(icon: "exclamationmark.triangle.fill", title: "\(name) \(words.stillOnBus) داخل الحافلة", detail: "أبلغنا قائد المركبة", time: time, kind: .important)
-        case .childLeftOnBusEscalated, .anomaly, .missedSchoolEntry, .missedBusBoarding:
-            return nil                                 // تنعرض من نقاط التفتيش (مرحلة واجهة ولي الأمر)
+        let passRows = children.flatMap { child in
+            StudentLocationResolver().timeline(of: child.id, passes: passes, day: day).transitions
+                .map { (timestamp: $0.timestamp, row: makePassRow($0, child: child.profile)) }
         }
+        let alertRows = events.filter { isOn(day, $0.record.timestamp) }
+            .compactMap { event in childProfile(event.record.studentId).map { (timestamp: event.record.timestamp, row: makeAlertRow(event, child: $0)) } }
+        return (passRows + alertRows).sorted { $0.timestamp > $1.timestamp }.map(\.row)   // الأحدث أول
+    }
+
+    private func makePassRow(_ transition: LocationTransition, child: StudentProfile) -> TripEvent {
+        TripEvent(icon: transition.iconName,
+                  title: transition.message(childName: Self.firstName(child.name), isFemale: child.isFemale),
+                  detail: transition.detail,
+                  time: Date(millisecondsSince1970: transition.timestamp).arabicShortTime,
+                  kind: transition.to == .offBus || transition.to == .offSchool ? .info : .safe)
+    }
+
+    private func makeAlertRow(_ event: IdentifiedTripEvent, child: StudentProfile) -> TripEvent {
+        TripEvent(icon: event.record.type.simulatorIcon,
+                  title: event.record.type.notificationMessage(childName: Self.firstName(child.name), isFemale: child.isFemale),
+                  detail: "أبلغنا المدرسة",
+                  time: Date(millisecondsSince1970: event.record.timestamp).arabicShortTime,
+                  kind: event.record.type.isUrgent ? .important : .info)
+    }
+
+    private func isOn(_ day: String, _ milliseconds: Double) -> Bool {
+        DayFormatter.string(from: Date(millisecondsSince1970: milliseconds)) == day
+    }
+
+    private func childProfile(_ id: String) -> StudentProfile? {
+        children.first { $0.id == id }?.profile
+    }
+
+    static func firstName(_ fullName: String) -> String {
+        fullName.components(separatedBy: " ").first ?? fullName
     }
 
     // MARK: - يحتاج انتباهك
 
-    // "طفل داخل الحافلة" اليوم لأطفالي — بأسمائهم الحقيقية (بدل تنبيهات /trip القديمة)
+    // تنبيهات اليوم العاجلة لأطفالي (نزل وما دخل، طلع وما ركب، التصعيد) — الأحدث أول
     var attentionAlerts: [AttentionAlert] {
-        eventsOn(day: DayFormatter.today).reversed()
-            .filter { $0.record.type == .childLeftOnBus }
-            .compactMap { event in
-                children.first { $0.id == event.record.studentId }
-                    .map { UrgentAlertFactory.parentAlert(child: $0.profile) }
-            }
+        events.filter { isOn(DayFormatter.today, $0.record.timestamp) && $0.record.type.isUrgent }
+            .reversed()
+            .compactMap { event in childProfile(event.record.studentId).map { UrgentAlertFactory.parentAlert(for: event.record.type, child: $0) } }
     }
 
     var hasAttentionAlerts: Bool { !attentionAlerts.isEmpty }       // نقطة حمراء على الجرس
@@ -171,26 +173,6 @@ extension FamilyViewModel {
     }
 }
 
-// قيم status في /data/students (نفس اللي يكتبها ESP32)
-enum StudentStatusValue {
-    static let onBus = "onBus"                         // داخل الحافلة
-    static let atSchool = "atSchool"                   // في المدرسة
-}
-
 extension StudentProfile {
     var isFemale: Bool { gender == "أنثى" }            // لتصريف الأفعال
-}
-
-// كلمات تتغير حسب جنس الطفل (ركب / ركبت)
-struct GenderedWords {
-    let isFemale: Bool
-
-    var boarded: String { isFemale ? "ركبت" : "ركب" }
-    var arrived: String { isFemale ? "وصلت" : "وصل" }
-    var cardReadAtDoor: String { isFemale ? "قُرئت بطاقتها عند الباب" : "قُرئت بطاقته عند الباب" }
-    var stillOnBus: String { isFemale ? "ما زالت" : "ما زال" }
-    var absentToday: String { isFemale ? "غائبة اليوم" : "غائب اليوم" }
-    var notBoarded: String { isFemale ? "لم تركب بعد" : "لم يركب بعد" }
-    var arrivedSchool: String { "\(arrived) المدرسة" }
-    var arrivedHome: String { "\(arrived) البيت" }
 }

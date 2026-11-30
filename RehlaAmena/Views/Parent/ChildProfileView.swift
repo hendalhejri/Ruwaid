@@ -58,8 +58,6 @@ struct ChildProfileView: View {
             Divider()
             InfoRow(icon: "creditcard", label: "بطاقة الطالب", value: child.card)
             Divider()
-            InfoRow(icon: "person.fill", label: "المقعد", value: child.seat)
-            Divider()
             InfoRow(icon: "house.fill", label: "نقطة الركوب", value: child.pickup)
         }
         .cardStyle(padding: 16)

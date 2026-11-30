@@ -49,7 +49,7 @@ final class DriverEventFilteringTests: XCTestCase {
         client.responses["/events.json"] = Fixture.collection([
             "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: now),        // حافلتي + عاجل ✓
             "e2": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_03", busId: "bus_2", timestamp: now + 1),    // حافلة ثانية ✗
-            "e3": Fixture.eventJSON(type: "boarded", studentId: "student_02", busId: "bus_1", timestamp: now + 2)            // مو عاجل ✗
+            "e3": Fixture.eventJSON(type: "busApproaching", studentId: "student_02", busId: "bus_1", timestamp: now + 2)            // مو عاجل ✗
         ])
         await session.refresh()                         // دورة ثانية: الأحداث الجديدة
 

@@ -24,6 +24,8 @@ final class FamilyViewModelTests: XCTestCase {
                                     eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                     absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
                                     tripService: FirebaseTripService(client: client),
+                                    checkpointLog: FirebaseCheckpointService(client: client),
+                                    alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore())),
                                     errorLogger: RecordingLogger())
         await viewModel.loadReferenceData()
         await viewModel.refresh()
@@ -41,9 +43,23 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.leaderName, "سالم العتيبي", "قائد المركبة = سائق حافلة الطفل الحقيقي")
     }
 
-    func testStatusUsesLiveStatusAndChildGender() async {
-        XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "في الباص", "status = onBus من ESP32")
-        XCTAssertEqual(viewModel.status(ofChild: "student_02").title, "لم تركب بعد", "بنت: تركب")
+    func testStatusAndTimelineComeFromCheckpointPasses() async {
+        XCTAssertEqual(viewModel.status(ofChild: "student_02").title, "لم تركب بعد", "بدون مرور اليوم = في البيت")
+        let now = Fixture.nowMilliseconds
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: now),
+            "p2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: now + 60_000),
+            "p3": Fixture.passJSON(student: "student_07", "busDoor", "in", timestamp: now)          // طفل غيري ما يدخل
+        ])
+        await viewModel.refresh()
+        XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "نزل من الباص", "نزل ولم يدخل المدرسة بعد")
+        let steps = viewModel.steps(ofChild: "student_01")
+        XCTAssertEqual(steps.map(\.title), ["🚌 ركب", "🚌 نزل", "🏫 دخل المدرسة"])
+        XCTAssertEqual(steps.map(\.isDone), [true, true, false])
+        XCTAssertEqual(viewModel.todayEvents.map(\.title), ["نزل سلمان من الباص", "ركب سلمان الباص"], "الأحدث أول، وأطفالي فقط")
+    }
+
+    func testAbsenceShowsGenderedStatus() async {
         client.responses["/absences.json"] = Fixture.collection([
             "a1": Fixture.absenceJSON(studentId: "student_02", busId: "bus_1", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds)
         ])
@@ -51,28 +67,27 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.status(ofChild: "student_02").title, "غائبة اليوم")
     }
 
-    func testTodayEventsAreGenderedAndOnlyForOwnChildren() async {
+    func testAttentionAlertsShowEscalationAndMissedEntryForOwnChildrenOnly() async {
         let now = Fixture.nowMilliseconds
         client.responses["/events.json"] = Fixture.collection([
-            "e1": Fixture.eventJSON(type: "boarded", studentId: "student_02", busId: "bus_1", timestamp: now),
-            "e2": Fixture.eventJSON(type: "boarded", studentId: "student_07", busId: "bus_1", timestamp: now + 1),     // طفل غيري
-            "e3": Fixture.eventJSON(type: "droppedAtSchool", studentId: "student_01", busId: "bus_1", timestamp: now + 2)
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_02", busId: "bus_1", timestamp: now),               // للسائق
+            "e1_escalated": Fixture.eventJSON(type: "childLeftOnBusEscalated", studentId: "student_02", busId: "bus_1", timestamp: now + 1),
+            "m1": Fixture.eventJSON(type: "missedSchoolEntry", studentId: "student_07", busId: "bus_1", timestamp: now + 2)       // طفل غيري
         ])
         await viewModel.refresh()
-        XCTAssertEqual(viewModel.todayEvents.map(\.title), ["وصل سلمان المدرسة", "ركبت دانة الباص"], "الأحدث أول، وبتصريف الجنس")
-        XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "وصل المدرسة")
+        XCTAssertEqual(viewModel.attentionAlerts.map(\.title), ["🚨 تصعيد: دانة ما زالت داخل الحافلة ولم يتحقق السائق"])
+        XCTAssertTrue(viewModel.hasAttentionAlerts, "نقطة الجرس الحمراء")
     }
 
-    func testAttentionAlertsUseRealChildNamesInsteadOfTripChannel() async {
-        let now = Fixture.nowMilliseconds
-        client.responses["/events.json"] = Fixture.collection([
-            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_02", busId: "bus_1", timestamp: now),
-            "e2": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_07", busId: "bus_1", timestamp: now + 1)   // طفل غيري
+    func testParentAppWritesMissedSchoolEntryWhenTimeoutPassed() async {
+        let longAgo = Fixture.nowMilliseconds - (Config.Checkpoints.missedEntryTimeout + 5) * 1000
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: longAgo - 1000),
+            "p2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: longAgo)
         ])
         await viewModel.refresh()
-        XCTAssertEqual(viewModel.attentionAlerts.map(\.title), ["دانة ما زالت داخل الحافلة"], "اسم حقيقي وبتصريف البنت — مو «سارة»")
-        XCTAssertTrue(viewModel.hasAttentionAlerts, "نقطة الجرس الحمراء")
-        XCTAssertEqual(viewModel.homeAlert?.kind, .important)
+        let written = client.sentRequests.first { $0.path == "/events/missedSchoolEntry_p2.json" }
+        XCTAssertEqual(written?.body["type"] as? String, "missedSchoolEntry", "ما فيه خادم: التطبيق يكتب التنبيه لما يحين وقته")
     }
 
     func testAbsenceIsReportedForTheSelectedChild() async throws {

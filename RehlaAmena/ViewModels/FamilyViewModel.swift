@@ -8,7 +8,8 @@ final class FamilyViewModel: ObservableObject {
     @Published private(set) var isLoading = true                       // أول تحميل
     @Published private(set) var parent: ParentProfile?                 // ولي الأمر الحالي
     @Published private(set) var children: [IdentifiedStudent] = []     // أطفاله بترتيب childIds
-    @Published private(set) var events: [IdentifiedTripEvent] = []     // آخر أحداث أطفاله (من الأقدم للأحدث)
+    @Published private(set) var events: [IdentifiedTripEvent] = []     // تنبيهات أطفاله اللي تخص ولي الأمر (من الأقدم للأحدث)
+    @Published private(set) var passes: [IdentifiedCheckpointPass] = [] // مرور أطفاله عند نقاط التفتيش
     @Published private(set) var absences: [IdentifiedAbsence] = []     // بلاغات غياب أطفاله
     @Published private(set) var schoolNames: [String: String] = [:]    // schoolId → اسم المدرسة
     @Published private(set) var stopNames: [String: String] = [:]      // stopId → اسم الحي
@@ -25,6 +26,8 @@ final class FamilyViewModel: ObservableObject {
     private let eventFeed: TripEventFeed               // /events (للعرض فقط، ما يحرّك مؤشر التنبيهات)
     private let absenceRegistry: AbsenceRegistry       // /absences
     private let tripService: TripRemoteService         // /trip (نعلّم absent عشان لوحة المدرسة تشوفه)
+    private let checkpointLog: CheckpointLog           // /checkpoints
+    private let alertWriter: DerivedAlertWriting       // يكتب "نزل وما دخل" والتصعيد لو حان وقتها
     private let errorLogger: ErrorLogging              // الأخطاء للـ console فقط
 
     convenience init() {
@@ -37,6 +40,8 @@ final class FamilyViewModel: ObservableObject {
                   eventFeed: FirebaseEventService(),
                   absenceRegistry: FirebaseAbsenceService(),
                   tripService: FirebaseTripService(),
+                  checkpointLog: FirebaseCheckpointService(),
+                  alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
                   errorLogger: ConsoleErrorLogger())
     }
 
@@ -49,6 +54,8 @@ final class FamilyViewModel: ObservableObject {
          eventFeed: TripEventFeed,
          absenceRegistry: AbsenceRegistry,
          tripService: TripRemoteService,
+         checkpointLog: CheckpointLog,
+         alertWriter: DerivedAlertWriting,
          errorLogger: ErrorLogging) {
         self.parentId = parentId
         self.family = family
@@ -59,6 +66,8 @@ final class FamilyViewModel: ObservableObject {
         self.eventFeed = eventFeed
         self.absenceRegistry = absenceRegistry
         self.tripService = tripService
+        self.checkpointLog = checkpointLog
+        self.alertWriter = alertWriter
         self.errorLogger = errorLogger
     }
 
@@ -77,6 +86,7 @@ final class FamilyViewModel: ObservableObject {
     // دورة وحدة: الأطفال (status) + أحداثهم + غيابهم (مو private عشان الاختبارات)
     func refresh() async {
         await refreshChildren()
+        await refreshPasses()
         await refreshEvents()
         await refreshAbsences()
     }
@@ -125,11 +135,26 @@ final class FamilyViewModel: ObservableObject {
     }
     private var leaderId: String?                      // آخر قائد حمّلناه
 
+    private func refreshPasses() async {
+        await perform("مرور الأطفال") {
+            let childIds = Set(self.children.map(\.id))
+            self.passes = try await self.checkpointLog.fetchRecentPasses().filter { childIds.contains($0.record.studentId) }   // أطفالي فقط
+        }
+    }
+
+    // تنبيهات أطفالي اللي تخص ولي الأمر — وأكتب اللي حان وقته (ما عندنا خادم يحسب المهل)
     private func refreshEvents() async {
         await perform("أحداث الأطفال") {
             let childIds = Set(self.children.map(\.id))
-            self.events = try await self.eventFeed.fetchRecentEvents().filter { childIds.contains($0.record.studentId) }   // أطفالي فقط
+            let childEvents = try await self.eventFeed.fetchRecentEvents().filter { childIds.contains($0.record.studentId) }
+            try await self.alertWriter.writeDueAlerts(passes: self.passes, events: childEvents, studentIds: childIds,
+                                                      studentBus: self.childBuses, now: Date())
+            self.events = childEvents.filter { CheckpointAlertPolicy.audience(for: $0.record).contains(.parent) }   // اللي يخص ولي الأمر بس
         }
+    }
+
+    private var childBuses: [String: String] {
+        Dictionary(uniqueKeysWithValues: children.map { ($0.id, $0.profile.busId) })
     }
 
     private func refreshAbsences() async {

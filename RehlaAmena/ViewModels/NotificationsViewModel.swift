@@ -12,6 +12,9 @@ final class NotificationsViewModel: ObservableObject {
     private let notifier: NotificationSending          // محلي الحين، Push بعدين
     private let errorLogger: ErrorLogging              // الأخطاء للـ console فقط
     private let parentId: String                       // ولي الأمر الحالي
+    private let checkpointLog: CheckpointLog           // مرور الأطفال عند نقاط التفتيش
+    private let newPassesFilter: NewItemsFilter        // المرورات الجديدة فقط (مؤشر خاص)
+    private let resolver = StudentLocationResolver()   // صحيح ولا غير متوقع
 
     // التطبيق يستخدم الخدمات الحقيقية
     convenience init() {
@@ -19,7 +22,9 @@ final class NotificationsViewModel: ObservableObject {
                   studentDirectory: FirebaseStudentService(),
                   notifier: LocalNotificationService(),
                   errorLogger: ConsoleErrorLogger(),
-                  parentId: MockData.currentParentId)
+                  parentId: MockData.currentParentId,
+                  checkpointLog: FirebaseCheckpointService(),
+                  passCursor: UserDefaultsEventCursorStore(key: Config.Events.parentCheckpointCursorKey))
     }
 
     // الاختبارات تقدر تمرر خدمات وهمية
@@ -27,12 +32,16 @@ final class NotificationsViewModel: ObservableObject {
          studentDirectory: StudentDirectory,
          notifier: NotificationSending,
          errorLogger: ErrorLogging,
-         parentId: String) {
+         parentId: String,
+         checkpointLog: CheckpointLog,
+         passCursor: EventCursorStoring) {
         self.eventFeed = eventFeed
         self.studentDirectory = studentDirectory
         self.notifier = notifier
         self.errorLogger = errorLogger
         self.parentId = parentId
+        self.checkpointLog = checkpointLog
+        self.newPassesFilter = NewItemsFilter(cursorStore: passCursor)
     }
 
     // MARK: - التشغيل
@@ -42,7 +51,8 @@ final class NotificationsViewModel: ObservableObject {
         await requestAuthorization()
         guard Config.Firebase.isConfigured else { return }   // بدون Firebase ما فيه أحداث
         while !Task.isCancelled {
-            await processNewEvents()                           // فحص واحد
+            await processNewEvents()                           // فحص واحد: التنبيهات
+            await processNewPasses()                           // والمرور (ركب، نزل، دخل...)
             guard await waitForNextCheck() else { return }     // انلغت المهمة
         }
     }
@@ -80,12 +90,13 @@ final class NotificationsViewModel: ObservableObject {
         }
     }
 
-    // حدث واحد: نجيب الطالب، نتأكد إنه يخص ولي الأمر، ونرسل التنبيه
+    // حدث واحد: يخص ولي الأمر (حسب نوعه) ولطفله؟ نرسل التنبيه
     private func handle(_ event: IdentifiedTripEvent) async {
+        guard CheckpointAlertPolicy.audience(for: event.record).contains(.parent) else { return }   // مثل childLeftOnBus: للسائق أول
         do {
             guard let student = try await studentDirectory.student(withId: event.record.studentId),
                   belongsToCurrentParent(student) else { return }   // طالب غير معروف أو لولي أمر ثاني
-            try await notifier.send(makeNotification(for: event, childName: student.name))
+            try await notifier.send(makeNotification(for: event, child: student))
         } catch {
             errorLogger.log(error, context: "تنبيه الحدث \(event.id)")
         }
@@ -96,10 +107,36 @@ final class NotificationsViewModel: ObservableObject {
     }
 
     // الحدث → تنبيه جاهز
-    private func makeNotification(for event: IdentifiedTripEvent, childName: String) -> AppNotification {
+    private func makeNotification(for event: IdentifiedTripEvent, child: StudentProfile) -> AppNotification {
         AppNotification(id: event.id,                                              // مفتاح الحدث = ما يتكرر
                         title: Config.Notifications.title,                         // "رحلة آمنة"
-                        body: event.record.type.notificationMessage(childName: childName),
-                        isUrgent: event.record.type.isUrgent)                      // عاجل لو بقي في الحافلة
+                        body: event.record.type.notificationMessage(childName: child.name, isFemale: child.isFemale),
+                        isUrgent: event.record.type.isUrgent)
+    }
+
+    // MARK: - المرور عند نقاط التفتيش
+
+    // فحص واحد: المرورات الجديدة لأطفالي → "ركب الباص"، "نزل من الباص"، "دخل المدرسة"، "طلع من المدرسة"، "وصل البيت"
+    func processNewPasses() async {
+        do {
+            let allPasses = try await checkpointLog.fetchRecentPasses()
+            for pass in newPassesFilter.newItems(from: allPasses, timestamp: { $0.record.timestamp }) {
+                try await notifyIfValidTransition(pass, allPasses: allPasses)
+            }
+        } catch {
+            errorLogger.log(error, context: "مرور الأطفال")
+        }
+    }
+
+    // القراءة غير المتوقعة ما توصل لولي الأمر (للسائق والمدرسة)
+    private func notifyIfValidTransition(_ pass: IdentifiedCheckpointPass, allPasses: [IdentifiedCheckpointPass]) async throws {
+        guard let student = try await studentDirectory.student(withId: pass.record.studentId),
+              belongsToCurrentParent(student) else { return }                                     // أطفالي فقط
+        let timeline = resolver.timeline(of: pass.record.studentId, passes: allPasses, day: DayFormatter.today)
+        guard let transition = timeline.transitions.first(where: { $0.passId == pass.id }) else { return }
+        try await notifier.send(AppNotification(id: "checkpoint_\(pass.id)",
+                                                title: Config.Notifications.title,
+                                                body: transition.message(childName: student.name, isFemale: student.isFemale),
+                                                isUrgent: false))
     }
 }

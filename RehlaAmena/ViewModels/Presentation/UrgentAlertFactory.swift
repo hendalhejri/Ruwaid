@@ -1,29 +1,38 @@
 import Foundation                                      // components(separatedBy:)
 
-// يبني بطاقة "يحتاج انتباهك" من حدث childLeftOnBus حقيقي — مشترك بين ولي الأمر والمدرسة
-// (كانت التنبيهات تجي من /trip بدون studentId فتستخدم اسم تجريبي)
+// يبني بطاقة "يحتاج انتباهك" من حدث حقيقي — مشترك بين ولي الأمر والمدرسة
 enum UrgentAlertFactory {
 
     // ولي الأمر: باسم طفله الأول وبتصريف جنسه
-    static func parentAlert(child: StudentProfile) -> AttentionAlert {
+    static func parentAlert(for type: TripEventType, child: StudentProfile) -> AttentionAlert {
         let firstName = child.name.components(separatedBy: " ").first ?? child.name
-        let words = GenderedWords(isFemale: child.isFemale)
-        return AttentionAlert(icon: "phone.fill",
-                              title: "\(firstName) \(words.stillOnBus) داخل الحافلة",
-                              detail: "رُصد بعد نهاية الرحلة، وأبلغنا قائد المركبة والمدرسة",
+        return AttentionAlert(icon: type.simulatorIcon,
+                              title: type.notificationMessage(childName: firstName, isFemale: child.isFemale),
+                              detail: detail(for: type),
                               actionTitle: "اتصل بقائد المركبة",
                               action: .callLeader,
                               kind: .important)
     }
 
     // المدرسة: الاسم الكامل والحافلة
-    static func schoolAlert(student: StudentProfile, busLabel: String) -> AttentionAlert {
-        let words = GenderedWords(isFemale: student.isFemale)
-        return AttentionAlert(icon: "phone.fill",
-                              title: "\(student.name): \(words.stillOnBus) داخل الحافلة",
-                              detail: "حافلة \(busLabel) · أبلغنا ولي الأمر وقائد المركبة",
+    static func schoolAlert(for type: TripEventType, student: StudentProfile?, busLabel: String) -> AttentionAlert {
+        let name = student?.name ?? "طالب غير معروف (حساس الوزن)"     // التصعيد بسبب وزن بدون طالب معروف
+        return AttentionAlert(icon: type.simulatorIcon,
+                              title: type.notificationMessage(childName: name, isFemale: student?.isFemale ?? false),
+                              detail: "حافلة \(busLabel) · \(detail(for: type))",
                               actionTitle: "اتصل بقائد المركبة",
                               action: .callLeader,
-                              kind: .important)
+                              kind: type.isUrgent ? .important : .warning)
+    }
+
+    private static func detail(for type: TripEventType) -> String {
+        switch type {
+        case .childLeftOnBusEscalated: "مرّت المهلة ولم يتحقق السائق من الحافلة"
+        case .missedSchoolEntry: "مرّت المهلة بدون مرور من بوابة المدرسة"
+        case .missedBusBoarding: "مرّت المهلة بدون مرور من باب الباص"
+        case .anomaly: "مرور لا يناسب حالة الطالب — لم تتغير حالته"
+        case .childLeftOnBus: "رُصد بعد نهاية الرحلة"
+        case .busApproaching: "الحافلة قريبة"
+        }
     }
 }

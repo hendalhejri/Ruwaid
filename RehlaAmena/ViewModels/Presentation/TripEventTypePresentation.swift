@@ -1,36 +1,31 @@
-// النص العربي لكل نوع حدث — منطق عرض، فمكانه هنا مو في الـ Model
+// نصوص أنواع الأحداث — منطق عرض، فمكانه هنا مو في الـ Model
 
 extension TripEventType {
-    // نص التنبيه اللي يوصل لولي الأمر
-    func notificationMessage(childName: String) -> String {
-        switch self {
-        case .boarded: "ركب \(childName) الحافلة"
-        case .droppedAtSchool: "وصل \(childName) المدرسة"
-        case .droppedAtHome: "نزل \(childName) عند البيت"
-        case .childLeftOnBus: "⚠️ تنبيه عاجل: \(childName) ما زال داخل الحافلة بعد انتهاء الرحلة"
+    // نص التنبيه (isFemale لتصريف الفعل)
+    func notificationMessage(childName: String, isFemale: Bool = false) -> String {
+        let words = GenderedWords(isFemale: isFemale)
+        return switch self {
+        case .childLeftOnBus: "⚠️ تنبيه عاجل: \(childName) \(words.stillOnBus) داخل الحافلة بعد انتهاء الرحلة"
         case .busApproaching: "الحافلة على بعد دقائق من محطتك"
-        case .childLeftOnBusEscalated: "🚨 تصعيد: \(childName) ما زال داخل الحافلة ولم يتحقق السائق"
+        case .childLeftOnBusEscalated: "🚨 تصعيد: \(childName) \(words.stillOnBus) داخل الحافلة ولم يتحقق السائق"
         case .anomaly: "قراءة غير متوقعة لـ \(childName)"
-        case .missedSchoolEntry: "نزل \(childName) من الباص ولم يدخل المدرسة"
-        case .missedBusBoarding: "طلع \(childName) من المدرسة ولم يركب الباص"
+        case .missedSchoolEntry: "\(words.gotOff) \(childName) من الباص ولم \(words.enterVerb) المدرسة"
+        case .missedBusBoarding: "\(words.left) \(childName) من المدرسة ولم \(words.boardVerb) الباص"
         }
     }
 
-    // العاجل يطلع بأولوية عالية (.timeSensitive)
+    // يحتاج تصرّف فوري (.timeSensitive)
     var isUrgent: Bool {
         switch self {
-        case .childLeftOnBus, .childLeftOnBusEscalated, .missedSchoolEntry, .missedBusBoarding: true   // تحتاج تصرّف فوري
-        default: false
+        case .childLeftOnBus, .childLeftOnBusEscalated, .missedSchoolEntry, .missedBusBoarding: true
+        case .busApproaching, .anomaly: false
         }
     }
 
     // نص الزر في شاشة المحاكاة
     var simulatorTitle: String {
         switch self {
-        case .boarded: "ركب الحافلة"
-        case .droppedAtSchool: "وصل المدرسة"
-        case .droppedAtHome: "نزل عند البيت"
-        case .childLeftOnBus: "بقي داخل الحافلة (عاجل)"
+        case .childLeftOnBus: "طفل منسي (عاجل)"
         case .busApproaching: "الحافلة تقترب"
         case .childLeftOnBusEscalated: "تصعيد الطفل المنسي"
         case .anomaly: "قراءة غير متوقعة"
@@ -39,12 +34,9 @@ extension TripEventType {
         }
     }
 
-    // أيقونة الزر
+    // أيقونة النوع
     var simulatorIcon: String {
         switch self {
-        case .boarded: "figure.walk.arrival"
-        case .droppedAtSchool: "graduationcap.fill"
-        case .droppedAtHome: "house.fill"
         case .childLeftOnBus: "exclamationmark.triangle.fill"
         case .busApproaching: "bus.fill"
         case .childLeftOnBusEscalated: "exclamationmark.octagon.fill"

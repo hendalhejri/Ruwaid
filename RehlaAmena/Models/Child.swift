@@ -8,6 +8,5 @@ struct Child: Identifiable {
     let school: String                                 // المدرسة
     let bus: String                                    // رقم الباص
     let card: String                                   // حالة البطاقة
-    let seat: String                                   // رقم المقعد
     let pickup: String                                 // نقطة الركوب ووقتها
 }
