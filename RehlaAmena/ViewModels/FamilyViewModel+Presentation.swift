@@ -129,6 +129,24 @@ extension FamilyViewModel {
         }
     }
 
+    // MARK: - يحتاج انتباهك
+
+    // "طفل داخل الحافلة" اليوم لأطفالي — بأسمائهم الحقيقية (بدل تنبيهات /trip القديمة)
+    var attentionAlerts: [AttentionAlert] {
+        eventsOn(day: DayFormatter.today).reversed()
+            .filter { $0.record.type == .childLeftOnBus }
+            .compactMap { event in
+                children.first { $0.id == event.record.studentId }
+                    .map { UrgentAlertFactory.parentAlert(child: $0.profile) }
+            }
+    }
+
+    var hasAttentionAlerts: Bool { !attentionAlerts.isEmpty }       // نقطة حمراء على الجرس
+    var homeAlert: AttentionAlert? { attentionAlerts.first }         // التنبيه فوق آخر النشاطات
+    var todayAttentionAlerts: [AttentionAlert] {                     // قسم "اليوم" في التنبيهات
+        Array(attentionAlerts.prefix(Config.Display.notificationsTodayAlertsLimit))
+    }
+
     // MARK: - قائد المركبة
 
     var leaderName: String { leader?.name ?? MockData.leaderName }                 // البيانات التجريبية لين يتحمّل

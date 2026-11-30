@@ -34,13 +34,6 @@ enum MockData {
         pickup: "المنزل · ٦:٤٠ ص"
     )
 
-    static let alerts: [AttentionAlert] = [
-        AttentionAlert(icon: "timer", title: "الباص متأخر قليلاً", detail: "يتوقع وصوله ٧:٢٥ ص بدل ٧:١٥ ص", actionTitle: "تابع على الخريطة", action: .map, kind: .warning),
-        AttentionAlert(icon: "person.fill", title: "لم نتأكد من جلوس سارة بعد", detail: "أرسلنا تنبيهاً لقائد المركبة للتأكد", actionTitle: "تواصل مع قائد المركبة", action: .contactLeader, kind: .warning),
-        AttentionAlert(icon: "person.crop.circle", title: "سارة لم تركب الباص اليوم", detail: "إذا كانت غائبة، يمكنك إبلاغ المدرسة", actionTitle: "أبلغ عن غياب", action: .reportAbsence, kind: .warning),
-        AttentionAlert(icon: "phone.fill", title: "يرجى التحقق من الباص", detail: "رُصد وجود على المقعد بعد نهاية الرحلة، وأبلغنا قائد المركبة والمدرسة", actionTitle: "اتصل بقائد المركبة", action: .callLeader, kind: .important)
-    ]
-
     static let history: [HistoryDay] = [
         HistoryDay(title: "اليوم، الثلاثاء ٤ نوفمبر", trips: [
             HistoryTrip(label: "الذهاب", value: "٦:٤٢ ص ← ٧:١٢ ص", status: .done),

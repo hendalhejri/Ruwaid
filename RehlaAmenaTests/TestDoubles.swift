@@ -55,7 +55,7 @@ enum Fixture {
       "student_01": {"name": "سلمان العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_10", "grade": 2, "gender": "ذكر", "status": "onBus", "tagId": "TAG-0001", "schoolId": "school_1"},
       "student_02": {"name": "دانة العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_01", "grade": 2, "gender": "أنثى", "status": "home", "tagId": "TAG-0002", "schoolId": "school_1"},
       "student_07": {"name": "لمى الزهراني", "parentId": "parent_04", "busId": "bus_1", "stopId": "stop_10", "grade": "1"},
-      "student_03": {"name": "مها الدوسري", "parentId": "parent_02", "busId": "bus_2", "stopId": "stop_06", "grade": 3}
+      "student_03": {"name": "مها الدوسري", "parentId": "parent_02", "busId": "bus_2", "stopId": "stop_06", "grade": 3, "gender": "أنثى"}
     }
     """
 

@@ -2,13 +2,12 @@ import SwiftUI
 
 // الرئيسية لولي الأمر
 struct HomeView: View {
-    @EnvironmentObject private var session: LiveTripViewModel  // تنبيهات الحساسات (/trip)
     @EnvironmentObject private var family: FamilyViewModel     // أطفال ولي الأمر الحقيقيين وأحداثهم
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HomeHeader(parentName: family.parentName, hasAlerts: session.hasParentAlerts)  // الترحيب والجرس
+                HomeHeader(parentName: family.parentName, hasAlerts: family.hasAttentionAlerts)  // الترحيب والجرس
                 if family.isLoading && family.childCards.isEmpty {
                     ProgressView().frame(maxWidth: .infinity)          // أول تحميل للأطفال
                 }
@@ -30,7 +29,7 @@ struct HomeView: View {
                     BusLocationCard()
                 }
                 .buttonStyle(.plain)
-                RecentActivitySection(alert: session.homeAlert, events: family.recentEvents, leaderCallURL: family.leaderCallURL)
+                RecentActivitySection(alert: family.homeAlert, events: family.recentEvents, leaderCallURL: family.leaderCallURL)
             }
             .padding(24)
         }

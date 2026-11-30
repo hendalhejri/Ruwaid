@@ -46,7 +46,7 @@ RehlaAmena/
 ├── Models/              بيانات فقط (structs و enums) بدون منطق
 │   ├── LiveTrip.swift        حالة الرحلة كما تصل من Firebase
 │   ├── Student.swift · Bus.swift · Child.swift · History.swift
-│   ├── TripEvent.swift · AttentionAlert.swift · SensorAlertCode.swift
+│   ├── TripEvent.swift · AttentionAlert.swift
 │   ├── Location.swift        Coordinate, LocationReading, TripPoint, TripLocationUpdate
 │   ├── Outgoing.swift        AbsenceReport, LeaderMessage
 │   ├── TripEventRecord.swift TripEventType + حدث من /events
@@ -79,6 +79,7 @@ RehlaAmena/
 ├── ViewModels/          الحالة والمنطق (@MainActor + ObservableObject)
 │   ├── LiveTripViewModel.swift (+Parent, +School)   مصدر الرحلة المشترك
 │   ├── FamilyViewModel.swift (+Presentation)          أطفال ولي الأمر الحقيقيين وحالتهم وأحداثهم وبلاغ الغياب
+│   ├── SchoolAlertsViewModel.swift      تنبيهات "طفل داخل الحافلة" اليوم لكل الحافلات (لوحة المدرسة)
 │   ├── BusModeViewModel.swift · TripReplayViewModel.swift
 │   ├── AbsenceReportViewModel.swift · ContactLeaderViewModel.swift
 │   ├── NotificationsViewModel.swift      يربط الأحداث بالتنبيهات
@@ -97,10 +98,10 @@ RehlaAmena/
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
 
-RehlaAmenaTests/         اختبارات XCTest (٢٩ اختبار)
+RehlaAmenaTests/         اختبارات XCTest (٣١ اختبار)
 ├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
 ├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
-└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift
+└── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift · SchoolAlertsViewModelTests.swift
 
 ESP32/
 ├── Wokwi/               sketch.ino · diagram.json · libraries.txt (محاكاة الحساسات)
@@ -568,7 +569,8 @@ DriverSessionViewModel (كل ٣ ثواني)
 - **التنبيهات محلية:** توصل والتطبيق مفتوح أو في الخلفية لفترة قصيرة بس (شوفي «خطة الترقية إلى Push» فوق).
 - **بيانات Geolife:** رحلة «إعادة رحلة حقيقية» مأخوذة من بيانات **Geolife (Microsoft Research) في بكين**، **للاختبار فقط**، عشان نجرب الخريطة بحركة GPS حقيقية. ما تمثل مسارات الرياض.
 - **شاشات ولي الأمر:** تعرض أطفال `parent_01` الحقيقيين من `/data` بنفس تصميم Sketch: الاسم، والصف، والمدرسة، واللوحة، وبطاقة UHF، والحي، والحالة من `status` وأحداث اليوم، والأفعال حسب جنس الطفل. وقائد المركبة هو سائق حافلة الطفل اليوم (أو البديل). ما فيه رقم مقعد في البيانات، فيظهر «غير محدد». الخريطة والسجل لسا تجريبية.
-- **لوحة المدرسة:** بيانات تجريبية (`MockData`).
+- **لوحة المدرسة:** بيانات تجريبية (`MockData`)، ما عدا التنبيهات: «طفل داخل الحافلة» اليوم من `/events` الحقيقية بأسماء `/data/students`.
+- **قناة `/trip` القديمة:** كانت تنبيهاتها (`seat_not_confirmed` و`seat_occupied_after_trip`) بدون `studentId`، فتظهر باسم تجريبي «سارة». شلناها، وصارت «يحتاج انتباهك» تجي من أحداث `childLeftOnBus` الحقيقية. `/trip` الحين للموقع (الخريطة) وعلامة الغياب بس، وكود القطع الحقيقية القديم (`ESP32/RehlaAmena`) لسا يكتب `alert` لكن التطبيق ما يقراه.
 - **الوضع الداكن:** التطبيق مثبّت على الفاتح لأن التصميم ما فيه ألوان داكنة.
 - **Wokwi:** يمثّل قارئ UHF بأزرار، لأن المحاكي ما فيه قارئ UHF.
 

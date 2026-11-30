@@ -3,22 +3,6 @@ import Foundation                                      // الأنواع الأ�
 // اللي تعرضه شاشات المدرسة
 extension LiveTripViewModel {
 
-    // تنبيهات المدرسة: تجريبية بدون Firebase، أو تنبيهات ولي الأمر بصيغة المدرسة
-    var schoolAlerts: [AttentionAlert] {
-        guard Config.Firebase.isConfigured else { return MockData.schoolAlerts }
-        return parentAlerts.map(makeSchoolAlert)
-    }
-
-    // تنبيه ولي الأمر → تنبيه المدرسة (نضيف اسم الطالب ورقم الباص)
-    private func makeSchoolAlert(from alert: AttentionAlert) -> AttentionAlert {
-        AttentionAlert(icon: alert.icon,
-                       title: "\(MockData.child.name): \(alert.title)",
-                       detail: "باص ١٢ · \(alert.detail)",
-                       actionTitle: "اتصل بقائد المركبة",
-                       action: .callLeader,
-                       kind: alert.kind)
-    }
-
     // طلاب المدرسة، وحالة الطفل المتابَع تجي من الحساسات
     var students: [Student] {
         MockData.students.map(applyingLiveStatus)

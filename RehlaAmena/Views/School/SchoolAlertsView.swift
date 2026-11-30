@@ -2,7 +2,7 @@ import SwiftUI
 
 // تنبيهات المدرسة
 struct SchoolAlertsView: View {
-    @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var schoolAlerts: SchoolAlertsViewModel   // "طفل داخل الحافلة" اليوم بأسماء حقيقية
 
     var body: some View {
         ScrollView {
@@ -10,12 +10,12 @@ struct SchoolAlertsView: View {
                 Text("نخبرك فقط عند الحاجة، ونوضح لك ما قمنا به")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
-                if session.schoolAlerts.isEmpty {
+                if schoolAlerts.alerts.isEmpty {
                     Label("كل الباصات بخير", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Color.safe)
                         .cardStyle()
                 }
-                ForEach(session.schoolAlerts) { AlertCard(alert: $0) }
+                ForEach(schoolAlerts.alerts) { AlertCard(alert: $0) }
             }
             .padding(24)
         }

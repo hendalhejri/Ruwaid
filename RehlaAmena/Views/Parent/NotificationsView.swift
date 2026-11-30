@@ -2,7 +2,6 @@ import SwiftUI
 
 // التنبيهات
 struct NotificationsView: View {
-    @EnvironmentObject private var session: LiveTripViewModel     // تنبيهات الحساسات
     @EnvironmentObject private var family: FamilyViewModel        // أحداث الأطفال الحقيقية
     @StateObject private var viewModel = NotificationsListViewModel()
 
@@ -16,9 +15,9 @@ struct NotificationsView: View {
                 .pickerStyle(.segmented)
                 .padding(.bottom, 8)
                 if viewModel.showsAttentionOnly {
-                    AttentionOnlySection(alerts: session.parentAlerts, leaderCallURL: family.leaderCallURL)
+                    AttentionOnlySection(alerts: family.attentionAlerts, leaderCallURL: family.leaderCallURL)
                 } else {
-                    AllNotificationsSection(todayAlerts: session.todayAlerts,
+                    AllNotificationsSection(todayAlerts: family.todayAttentionAlerts,
                                             todayEvents: family.todayEvents,
                                             yesterdayEvents: family.yesterdayEvents,
                                             leaderCallURL: family.leaderCallURL)

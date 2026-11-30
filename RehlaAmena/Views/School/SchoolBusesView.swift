@@ -3,6 +3,7 @@ import SwiftUI
 // الباصات وملخص اليوم
 struct SchoolBusesView: View {
     @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var schoolAlerts: SchoolAlertsViewModel   // عدد التنبيهات الحقيقية
 
     var body: some View {
         ScrollView {
@@ -41,7 +42,7 @@ struct SchoolBusesView: View {
             Divider()
             SummaryItem(value: "\(session.studentsOnBoardCount.arabic) من \(session.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
             Divider()
-            SummaryItem(value: session.schoolAlerts.count.arabic, label: "تحتاج انتباه", color: .warning)
+            SummaryItem(value: schoolAlerts.alerts.count.arabic, label: "تحتاج انتباه", color: .warning)
         }
         .frame(height: 56)
         .cardStyle()

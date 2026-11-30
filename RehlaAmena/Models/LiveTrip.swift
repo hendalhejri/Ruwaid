@@ -15,5 +15,4 @@ struct LiveTrip: Codable {
     var speedKmh: Double?                              // سرعة الباص كم/س
     var updatedAt: String?                             // وقت آخر موقع وصل (ISO8601)
     var source: String?                                // مصدر الموقع (باص حي أو رحلة معادة)
-    var alert: String?                                 // كود تنبيه الحساسات (SensorAlertCode)
 }

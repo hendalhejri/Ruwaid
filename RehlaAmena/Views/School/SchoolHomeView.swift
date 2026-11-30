@@ -4,6 +4,7 @@ import SwiftUI
 struct SchoolHomeView: View {
     let onLogout: () -> Void
     @StateObject private var session = LiveTripViewModel()     // مصدر الرحلة المشترك لتبويبات المدرسة
+    @StateObject private var schoolAlerts = SchoolAlertsViewModel()   // تنبيهات "طفل داخل الحافلة" الحقيقية لكل الحافلات
 
     var body: some View {
         TabView {
@@ -13,7 +14,7 @@ struct SchoolHomeView: View {
             Tab("التنبيهات", systemImage: "bell.fill") {
                 NavigationStack { SchoolAlertsView() }
             }
-            .badge(session.schoolAlerts.count)                 // عدد التنبيهات على التبويب
+            .badge(schoolAlerts.alerts.count)                 // عدد التنبيهات على التبويب
             Tab("الطلاب", systemImage: "person.3.fill") {
                 NavigationStack { SchoolStudentsView() }
             }
@@ -23,7 +24,9 @@ struct SchoolHomeView: View {
         }
         .tint(.brandPrimary)
         .environmentObject(session)
+        .environmentObject(schoolAlerts)
         .task { await session.startPolling() }
+        .task { await schoolAlerts.start() }
     }
 }
 

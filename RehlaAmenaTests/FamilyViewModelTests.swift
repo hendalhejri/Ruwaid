@@ -63,6 +63,18 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "وصل المدرسة")
     }
 
+    func testAttentionAlertsUseRealChildNamesInsteadOfTripChannel() async {
+        let now = Fixture.nowMilliseconds
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_02", busId: "bus_1", timestamp: now),
+            "e2": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_07", busId: "bus_1", timestamp: now + 1)   // طفل غيري
+        ])
+        await viewModel.refresh()
+        XCTAssertEqual(viewModel.attentionAlerts.map(\.title), ["دانة ما زالت داخل الحافلة"], "اسم حقيقي وبتصريف البنت — مو «سارة»")
+        XCTAssertTrue(viewModel.hasAttentionAlerts, "نقطة الجرس الحمراء")
+        XCTAssertEqual(viewModel.homeAlert?.kind, .important)
+    }
+
     func testAbsenceIsReportedForTheSelectedChild() async throws {
         await viewModel.reportAbsence(childId: "student_02", tripName: "الذهاب فقط", reason: "", date: Fixture.day(0))
         let absence = try XCTUnwrap(client.sentRequests.first { $0.path == "/absences.json" })
