@@ -26,6 +26,8 @@ final class CheckpointServicesTests: XCTestCase {
         XCTAssertTrue(client.sentRequests.contains { $0.path == "/checkpoints.json" && $0.method == .post })
         let status = client.sentRequests.first { $0.path == "/data/students/student_01.json" }
         XCTAssertEqual(status?.body["status"] as? String, "onBus")
+        XCTAssertEqual(status?.body["statusDay"] as? String, DayFormatter.today, "ESP32 يعرف إنها حالة اليوم")
+        XCTAssertEqual(status?.body["tripLeg"] as? String, "toSchool", "ESP32 يعرف اتجاه الراكب")
     }
 
     func testUnexpectedPassWritesAnomalyAndKeepsStatus() async throws {

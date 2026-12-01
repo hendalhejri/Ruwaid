@@ -8,6 +8,8 @@
 //     كل طالب بطاقته في المدى ينحسب لحاله، فلو مر طالبين مع بعض كل واحد ينحسب صح.
 //   - المفتاح المنزلق يختار النقطة: يسار = باب الباص، يمين = بوابة المدرسة.
 //   - مكان الطالب: home → onBus → offBus → atSchool → offSchool → onBus → home (نفس StudentLocationResolver في التطبيق).
+//     عند التشغيل يقرأ حالة كل طالب من /data/students/{id} (status + statusDay + tripLeg) عشان ما يختلف عن التطبيق
+//     لو انعادت المحاكاة؛ وحالة يوم قديم = البيت (نفس قاعدة التطبيق: كل يوم يبدأ من البيت).
 //     مرور ما يناسب مكانه → ما تتغير حالته وينكتب حدث anomaly للسائق والمدرسة.
 //   - حساس وزن HX711 واحد = مجموع وزن المقاعد (ما فيه مقعد مخصص لأحد).
 //   - زر "إنهاء الرحلة": طالب حالته onBus أو وزن فوق الحد → childLeftOnBus للسائق + LED أحمر وبازر.
@@ -16,7 +18,8 @@
 // المسارات والحقول (مطابقة للتطبيق):
 //   POST  /checkpoints.json          { studentId, checkpoint, direction, busId, schoolId, timestamp }  ← CheckpointPass
 //   POST  /events.json               { type: anomaly | childLeftOnBus, studentId, busId, checkpoint?, timestamp }  ← TripEventRecord
-//   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool }
+//   GET   /data/students/{id}.json   عند التشغيل: status, statusDay, tripLeg
+//   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool, statusDay, tripLeg? }
 //   PATCH /busState/bus_1.json       { seatWeightKg }                                                    ← BusState
 // =====================================================================
 
@@ -24,11 +27,15 @@
 #include <WiFiClientSecure.h>     // اتصال HTTPS (Firebase ما يقبل HTTP عادي)
 #include <HTTPClient.h>           // طلبات REST
 #include "HX711.h"                // حساس الوزن (مكتبة Bogdan Necula — في libraries.txt)
+#include <time.h>                 // تاريخ اليوم من خادم NTP (لمقارنة statusDay)
 
 // ===================== إعدادات الشبكة و Firebase =====================
 const char* WIFI_SSID = "Wokwi-GUEST";       // شبكة Wokwi الافتراضية
 const char* WIFI_PASSWORD = "";              // مفتوحة بدون باسورد
 const int WIFI_CHANNEL = 6;                  // القناة 6 تختصر البحث عن الشبكة (من توثيق Wokwi)
+const char* NTP_SERVER = "pool.ntp.org";     // خادم الوقت
+const long UTC_OFFSET_SECONDS = 3 * 3600;    // توقيت السعودية (+3) — نفس يوم الجوال
+const unsigned long NTP_WAIT_MS = 5000;      // أقصى انتظار لوقت NTP
 const String FIREBASE_URL = "https://safe-daily-journey-default-rtdb.asia-southeast1.firebasedatabase.app";   // نفس Config في التطبيق
 
 // ===================== بيانات الحافلة والطلاب =====================
@@ -41,12 +48,15 @@ const int STUDENT_COUNT = 3;                 // ٣ طلاب من bus_1 في /dat
 // أماكن الطالب (نفس StudentLocation في التطبيق، والذهاب والعودة داخل الباص منفصلين)
 enum Location { HOME, ON_BUS_TO_SCHOOL, OFF_BUS, AT_SCHOOL, OFF_SCHOOL, ON_BUS_TO_HOME };
 
+// الأزرار تمثّل بطاقة كل طالب، لأن Wokwi ما فيه قارئ UHF؛ والهوائيين (حساسي PIR) يمثّلون القارئ عند النقطة.
+// يعني: الضغط على "بطاقة سلمان" = بطاقة سلمان صارت قريبة من القارئ، والهوائي اللي يقرأ أول يحدد الاتجاه.
+
 // طالب: معرّفه، اسمه، بطاقته، مكانه، وحالة قراءة الهوائيين له
 struct Student {
   const char* id;                            // studentId في /data/students
   const char* name;                          // للطباعة
   const char* tagId;                         // رقم بطاقة UHF (حقل tagId في Firebase)
-  Location location;                         // مكانه الحالي (كل تشغيل = بداية يوم = HOME)
+  Location location;                         // مكانه الحالي (يتزامن من Firebase عند التشغيل)
   bool tagInRange;                           // بطاقته في مدى القارئ الحين؟ (زره انضغط)
   unsigned long tagSeenAt;                   // متى دخلت المدى
   int pendingAntenna;                        // أول هوائي قرأها في المرور الحالي (-1 = ما فيه)
@@ -137,6 +147,13 @@ void postEvent(const String& type, const String& studentId, const String& checkp
 void updateStudentStatus(int index);
 void updateSeatWeight(float kilograms);
 void sendToFirebase(const String& method, const String& path, const String& body, const String& description);
+void setupClock();
+String todayString();
+void syncStudentsFromFirebase();
+Location locationFromStatus(const String& status, const String& tripLeg);
+String tripLegValue(Location location);
+String jsonStringField(const String& json, const String& key);
+String getFromFirebase(const String& path);
 
 // =====================================================================
 void setup() {
@@ -144,8 +161,10 @@ void setup() {
   configurePins();                               // الأزرار والحساسات والإنذار
   setupScale();                                  // حساس الوزن
   connectToWiFi();                               // Wokwi-GUEST
-  updateSeatWeight(0);                           // المقاعد فاضية في بداية الرحلة
-  Serial.println("✅ النظام جاهز. الحافلة: " + BUS_ID + " — كل الطلاب في البيت (بداية يوم)");
+  setupClock();                                  // تاريخ اليوم (لمقارنة statusDay)
+  syncStudentsFromFirebase();                    // حالة كل طالب من Firebase بدل افتراض البيت
+  updateSeatWeight(0);                           // المقاعد فاضية في بداية التشغيل
+  Serial.println("✅ النظام جاهز. الحافلة: " + BUS_ID);
   lastCheckpointIsGate = isSchoolGate();
   Serial.println("📍 نقطة التفتيش: " + checkpointName());
   printHelp();
@@ -431,11 +450,92 @@ void postEvent(const String& type, const String& studentId, const String& checkp
   sendToFirebase("POST", "/events.json", body, "حدث " + type);
 }
 
-// PATCH /data/students/{id}.json — status بس (نسخة للعرض؛ التطبيق يستنتج المكان من /checkpoints)
+// PATCH /data/students/{id}.json — status + statusDay + tripLeg (نفس CheckpointRecorder في التطبيق)
 void updateStudentStatus(int index) {
+  Location location = students[index].location;
+  String body = "{\"status\":\"" + locationValue(location) + "\"";           // المكان
+  String today = todayString();
+  if (today.length() > 0) body += ",\"statusDay\":\"" + today + "\"";      // يوم الحالة
+  String leg = tripLegValue(location);
+  if (leg.length() > 0) body += ",\"tripLeg\":\"" + leg + "\"";            // اتجاه الراكب
+  body += "}";
   String path = "/data/students/" + String(students[index].id) + ".json";
-  sendToFirebase("PATCH", path, "{\"status\":\"" + locationValue(students[index].location) + "\"}",
-                 "حالة " + String(students[index].name) + " = " + locationValue(students[index].location));
+  sendToFirebase("PATCH", path, body, "حالة " + String(students[index].name) + " = " + locationValue(location));
+}
+
+// ===================== المزامنة عند التشغيل =====================
+// وقت NTP بتوقيت السعودية (Wokwi-GUEST متصل بالإنترنت)
+void setupClock() {
+  configTime(UTC_OFFSET_SECONDS, 0, NTP_SERVER);
+  struct tm now;
+  if (getLocalTime(&now, NTP_WAIT_MS)) {
+    Serial.println("🕒 تاريخ اليوم: " + todayString());
+  } else {
+    Serial.println("⚠️ ما وصل وقت NTP — بنعتمد status بدون مقارنة اليوم");
+  }
+}
+
+// "2026-12-01" أو "" لو الوقت مو متوفر
+String todayString() {
+  struct tm now;
+  if (!getLocalTime(&now, 0)) return "";
+  char buffer[11];
+  strftime(buffer, sizeof(buffer), "%Y-%m-%d", &now);
+  return String(buffer);
+}
+
+// يقرأ حالة كل طالب: اليوم → نفس الحالة، يوم قديم أو ما فيه → البيت
+void syncStudentsFromFirebase() {
+  Serial.println("🔄 مزامنة حالة الطلاب من Firebase...");
+  String today = todayString();
+  for (int i = 0; i < STUDENT_COUNT; i++) {
+    String json = getFromFirebase("/data/students/" + String(students[i].id) + ".json");
+    String status = jsonStringField(json, "status");
+    String statusDay = jsonStringField(json, "statusDay");
+    bool isFromToday = today.length() == 0 || statusDay == today;   // بدون وقت نعتمد الحالة كما هي
+    students[i].location = isFromToday ? locationFromStatus(status, jsonStringField(json, "tripLeg")) : HOME;
+    Serial.println("   " + String(students[i].name) + " ← " + locationTitle(students[i].location)
+                   + (isFromToday ? "" : " (حالة يوم سابق ← البيت)"));
+  }
+}
+
+// قيمة status (+ tripLeg للراكب) → المكان
+Location locationFromStatus(const String& status, const String& tripLeg) {
+  if (status == "onBus") return tripLeg == "toHome" ? ON_BUS_TO_HOME : ON_BUS_TO_SCHOOL;
+  if (status == "offBus") return OFF_BUS;
+  if (status == "atSchool") return AT_SCHOOL;
+  if (status == "offSchool") return OFF_SCHOOL;
+  return HOME;                                   // home أو ما فيه قيمة
+}
+
+String tripLegValue(Location location) {
+  if (location == ON_BUS_TO_SCHOOL) return "toSchool";
+  if (location == ON_BUS_TO_HOME) return "toHome";
+  return "";
+}
+
+// يطلع قيمة نص من JSON بسيط مثل {"status":"onBus"} — بدون مكتبة JSON
+String jsonStringField(const String& json, const String& key) {
+  String marker = "\"" + key + "\":\"";
+  int start = json.indexOf(marker);
+  if (start < 0) return "";                      // الحقل مو موجود
+  start += marker.length();
+  int end = json.indexOf("\"", start);
+  return end < 0 ? "" : json.substring(start, end);
+}
+
+// GET يرجّع نص الرد (فاضي لو فشل)
+String getFromFirebase(const String& path) {
+  if (WiFi.status() != WL_CONNECTED) return "";
+  WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+  http.begin(client, FIREBASE_URL + path);
+  int code = http.GET();
+  String body = code == HTTP_OK ? http.getString() : "";
+  if (code != HTTP_OK) Serial.println("❌ Firebase رد بـ " + String(code) + " (قراءة " + path + ")");
+  http.end();
+  return body;
 }
 
 // PATCH /busState/bus_1.json — مجموع وزن المقاعد

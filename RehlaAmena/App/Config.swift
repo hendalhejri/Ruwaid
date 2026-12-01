@@ -176,6 +176,8 @@ enum ExtraEventField {
 // حالة الطالب في /data/students/{id}
 enum StudentStatusField {
     static let status = "status"                           // مكان الطالب (نسخة للعرض و ESP32)
+    static let statusDay = "statusDay"                     // يوم الحالة yyyy-MM-dd — حالة يوم قديم = البيت (نفس قاعدة التطبيق)
+    static let tripLeg = "tripLeg"                         // toSchool | toHome — عشان onBus يتحدد اتجاهه بعد إعادة تشغيل ESP32
 }
 
 // حالة الحافلة في /busState/{busId}
