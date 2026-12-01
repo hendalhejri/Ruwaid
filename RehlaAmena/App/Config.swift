@@ -72,9 +72,9 @@ enum Config {
         static let directionWindow: TimeInterval = 4       // الهوائي الثاني لازم يقرأ خلال ٤ ثواني
         #if DEBUG
         // مهل قصيرة للعرض والتجربة
-        static let escalationTimeout: TimeInterval = 20    // بدل دقيقتين
-        static let missedEntryTimeout: TimeInterval = 30   // بدل ١٠ دقائق
-        static let missedBoardingTimeout: TimeInterval = 30
+        static let escalationTimeout: TimeInterval = 50          // ٥٠ ثانية بدل دقيقتين
+        static let missedEntryTimeout: TimeInterval = 50         // ٥٠ ثانية بدل ١٠ دقائق
+        static let missedBoardingTimeout: TimeInterval = 50      // ٥٠ ثانية بدل ١٠ دقائق
         #else
         static let escalationTimeout: TimeInterval = 2 * 60      // دقيقتين للسائق قبل التصعيد
         static let missedEntryTimeout: TimeInterval = 10 * 60    // ١٠ دقائق بعد النزول بدون دخول المدرسة
