@@ -8,7 +8,7 @@
 //     كل طالب بطاقته في المدى ينحسب لحاله، فلو مر طالبين مع بعض كل واحد ينحسب صح.
 //   - المفتاح المنزلق يختار النقطة: يسار = باب الباص، يمين = بوابة المدرسة.
 //   - مكان الطالب: home → onBus → offBus → atSchool → offSchool → onBus → home (نفس StudentLocationResolver في التطبيق).
-//     عند التشغيل يقرأ حالة كل طالب من /data/students/{id} (status + statusDay + tripLeg) عشان ما يختلف عن التطبيق
+//     عند التشغيل، وقبل كل مرور، يقرأ حالة الطالب من /data/students/{id} (status + statusDay) عشان ما يختلف عن التطبيق
 //     لو انعادت المحاكاة؛ وحالة يوم قديم = البيت (نفس قاعدة التطبيق: كل يوم يبدأ من البيت).
 //     مرور ما يناسب مكانه → ما تتغير حالته وينكتب حدث anomaly للسائق والمدرسة.
 //   - حساس وزن HX711 واحد = مجموع وزن المقاعد (ما فيه مقعد مخصص لأحد).
@@ -21,8 +21,8 @@
 // المسارات والحقول (مطابقة للتطبيق):
 //   POST  /checkpoints.json          { studentId, checkpoint, direction, busId, schoolId, timestamp }  ← CheckpointPass
 //   POST  /events.json               { type: anomaly | childLeftOnBus, studentId, busId, checkpoint?, timestamp }  ← TripEventRecord
-//   GET   /data/students/{id}.json   عند التشغيل: status, statusDay, tripLeg
-//   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool, statusDay, tripLeg? }
+//   GET   /data/students/{id}.json   عند التشغيل وقبل كل مرور: status, statusDay
+//   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool | onBusReturn, statusDay }
 //   PATCH /busState/bus_1.json       { seatWeightKg }                                                    ← BusState
 // =====================================================================
 
@@ -49,7 +49,28 @@ const String UNKNOWN_STUDENT_ID = "unknown"; // الوزن كشف أحد بدو�
 const int STUDENT_COUNT = 3;                 // ٣ طلاب من bus_1 في /data/students
 
 // أماكن الطالب (نفس StudentLocation في التطبيق، والذهاب والعودة داخل الباص منفصلين)
-enum Location { HOME, ON_BUS_TO_SCHOOL, OFF_BUS, AT_SCHOOL, OFF_SCHOOL, ON_BUS_TO_HOME };
+enum Location { HOME, ON_BUS, OFF_BUS, AT_SCHOOL, OFF_SCHOOL, ON_BUS_RETURN };   // نفس StudentLocation في التطبيق
+
+// ⚠️ جدول الانتقالات الوحيد — لازم يطابق StudentLocationResolver.transitions في التطبيق حرفيًا
+// (لو عدّلتي هنا عدّلي هناك؛ اختبار CheckpointLogicTests.testTransitionTableCoversEveryCell يمر على كل خانة)
+// ذهاب:  home → (busDoor in) onBus → (busDoor out) offBus → (schoolGate in) atSchool
+// عودة:  atSchool → (schoolGate out) offSchool → (busDoor in) onBusReturn → (busDoor out) home
+// أي مرور غير هذا = anomaly والحالة ما تتغير (مثلًا offBus + busDoor in: لازم يدخل المدرسة أول)
+struct Transition {
+  Location from;                             // المكان قبل
+  bool atSchoolGate;                         // true = بوابة المدرسة، false = باب الباص
+  bool goingIn;                              // true = in ، false = out
+  Location to;                               // المكان بعد
+};
+const Transition TRANSITIONS[] = {
+  { HOME,          false, true,  ON_BUS },          // ذهاب: ركب من البيت
+  { ON_BUS,        false, false, OFF_BUS },         // ذهاب: نزل عند المدرسة
+  { OFF_BUS,       true,  true,  AT_SCHOOL },       // ذهاب: دخل المدرسة
+  { AT_SCHOOL,     true,  false, OFF_SCHOOL },      // عودة: طلع من المدرسة
+  { OFF_SCHOOL,    false, true,  ON_BUS_RETURN },   // عودة: ركب للعودة
+  { ON_BUS_RETURN, false, false, HOME }             // عودة: وصل البيت
+};
+const int TRANSITION_COUNT = sizeof(TRANSITIONS) / sizeof(TRANSITIONS[0]);
 
 // الأزرار تمثّل بطاقة كل طالب، لأن Wokwi ما فيه قارئ UHF؛ والهوائيين (حساسي PIR) يمثّلون القارئ عند النقطة.
 // يعني: الضغط على "بطاقة سلمان" = بطاقة سلمان صارت قريبة من القارئ، والهوائي اللي يقرأ أول يحدد الاتجاه.
@@ -155,8 +176,9 @@ bool sendToFirebase(const String& method, const String& path, const String& body
 void setupClock();
 String todayString();
 void syncStudentsFromFirebase();
-Location locationFromStatus(const String& status, const String& tripLeg);
-String tripLegValue(Location location);
+Location locationFromStatus(const String& status);
+void refreshLocationFromFirebase(int index);
+String tripTitle(Location location);
 String jsonStringField(const String& json, const String& key);
 String getFromFirebase(const String& path);
 
@@ -309,42 +331,53 @@ void onAntennaRead(int antenna) {
 
 // مرور مكتمل: نحاول نسجّله، وبس لو انكتب فعلًا (HTTP 200 بعد المحاولات) نتحقق من مكان الطالب ونغيّر حالته.
 // لو ما انكتب، الحالة المحلية تبقى كما هي بالضبط — عشان ما تختلف عن /checkpoints اللي ما فيها هذا المرور أصلًا.
+// قبل التحقق نقرأ حالة الطالب من Firebase: لو تغيّرت من التطبيق (المحاكاة) وWokwi شغّال، ما نختلف عنه
 void completePass(int index, const String& direction) {
   Student& student = students[index];
   bool gate = isSchoolGate();
-  Serial.println(String(direction == "in" ? "➡️ داخل" : "⬅️ طالع") + " — " + student.name + " عند " + checkpointName());
+  refreshLocationFromFirebase(index);            // آخر حالة معروفة قبل ما نقرر
+  Serial.println(String(direction == "in" ? "➡️ داخل" : "⬅️ طالع") + " — " + student.name + " عند " + checkpointName()
+                 + " · " + tripTitle(student.location));                                // الرحلة قبل المرور
   if (!postCheckpoint(index, direction)) {        // فشلت كل محاولات الإرسال
     Serial.println("❌ ما انرسل — الحالة ما تغيّرت، جرّبي المرور مرة ثانية");
     return;
   }
   Location next;
   if (!nextLocation(student.location, gate, direction == "in", next)) {
-    Serial.println("❓ قراءة غير متوقعة لـ " + String(student.name) + " (مكانه: " + locationTitle(student.location) + ") — ما تغيّرت حالته");
+    Serial.println("❓ قراءة غير متوقعة لـ " + String(student.name) + " (مكانه: " + locationTitle(student.location)
+                   + " · " + tripTitle(student.location) + ") — ما تغيّرت حالته");
     postEvent("anomaly", student.id, gate ? "schoolGate" : "busDoor");
     return;
   }
   student.location = next;
-  Serial.println("🟢 " + String(student.name) + " ← " + locationTitle(next));
+  Serial.println("🟢 " + String(student.name) + " ← " + locationTitle(next) + " · " + tripTitle(next));   // المكان الجديد ورحلته
   updateStudentStatus(index);
   checkAlarmCleared();                           // لو كان هو الطفل المنسي
 }
 
 // الانتقالات الستة المسموحة (نفس StudentLocationResolver.nextLocation في التطبيق)
 bool nextLocation(Location from, bool atSchoolGate, bool goingIn, Location& to) {
-  if (from == HOME && !atSchoolGate && goingIn) { to = ON_BUS_TO_SCHOOL; return true; }       // ركب من البيت
-  if (from == ON_BUS_TO_SCHOOL && !atSchoolGate && !goingIn) { to = OFF_BUS; return true; }   // نزل عند المدرسة
-  if (from == OFF_BUS && atSchoolGate && goingIn) { to = AT_SCHOOL; return true; }            // دخل المدرسة
-  if (from == AT_SCHOOL && atSchoolGate && !goingIn) { to = OFF_SCHOOL; return true; }        // طلع من المدرسة
-  if (from == OFF_SCHOOL && !atSchoolGate && goingIn) { to = ON_BUS_TO_HOME; return true; }   // ركب للعودة
-  if (from == ON_BUS_TO_HOME && !atSchoolGate && !goingIn) { to = HOME; return true; }        // وصل البيت
-  return false;                                  // أي شي ثاني ما يناسب مكانه
+  for (int i = 0; i < TRANSITION_COUNT; i++) {   // نمر على الجدول الوحيد
+    const Transition& t = TRANSITIONS[i];
+    if (t.from == from && t.atSchoolGate == atSchoolGate && t.goingIn == goingIn) {
+      to = t.to;
+      return true;                               // انتقال مسموح
+    }
+  }
+  return false;                                  // أي شي ثاني = anomaly
+}
+
+// الرحلة اللي ينتمي لها المكان (نفس StudentLocation.tripTitle في التطبيق)
+String tripTitle(Location location) {
+  return (location == AT_SCHOOL || location == OFF_SCHOOL || location == ON_BUS_RETURN) ? "رحلة العودة" : "رحلة الذهاب";
 }
 
 // قيمة status في Firebase (نفس StudentLocation.statusValue)
 String locationValue(Location location) {
   switch (location) {
     case HOME: return "home";
-    case ON_BUS_TO_SCHOOL: case ON_BUS_TO_HOME: return "onBus";
+    case ON_BUS: return "onBus";
+    case ON_BUS_RETURN: return "onBusReturn";
     case OFF_BUS: return "offBus";
     case AT_SCHOOL: return "atSchool";
     case OFF_SCHOOL: return "offSchool";
@@ -355,11 +388,11 @@ String locationValue(Location location) {
 String locationTitle(Location location) {
   switch (location) {
     case HOME: return "في البيت";
-    case ON_BUS_TO_SCHOOL: return "في الباص (ذهاب)";
-    case ON_BUS_TO_HOME: return "في الباص (عودة)";
+    case ON_BUS: return "في الباص · ذهاب";
+    case ON_BUS_RETURN: return "في الباص · عودة";
     case OFF_BUS: return "نزل من الباص";
     case AT_SCHOOL: return "في المدرسة";
-    case OFF_SCHOOL: return "طلع من المدرسة";
+    case OFF_SCHOOL: return "طلع من المدرسة · بانتظار الباص";
   }
   return "";
 }
@@ -395,7 +428,7 @@ void checkEndTripButton() {
 int reportStudentsStillOnBus() {
   int count = 0;
   for (int i = 0; i < STUDENT_COUNT; i++) {
-    if (students[i].location != ON_BUS_TO_SCHOOL && students[i].location != ON_BUS_TO_HOME) continue;
+    if (students[i].location != ON_BUS && students[i].location != ON_BUS_RETURN) continue;
     Serial.println("🚨 " + String(students[i].name) + " ما زال داخل الحافلة!");
     postEvent("childLeftOnBus", students[i].id, "");
     count++;
@@ -405,7 +438,7 @@ int reportStudentsStillOnBus() {
 
 bool anyStudentOnBus() {
   for (int i = 0; i < STUDENT_COUNT; i++) {
-    if (students[i].location == ON_BUS_TO_SCHOOL || students[i].location == ON_BUS_TO_HOME) return true;
+    if (students[i].location == ON_BUS || students[i].location == ON_BUS_RETURN) return true;
   }
   return false;
 }
@@ -459,14 +492,12 @@ void postEvent(const String& type, const String& studentId, const String& checkp
   sendToFirebase("POST", "/events.json", body, "حدث " + type);
 }
 
-// PATCH /data/students/{id}.json — status + statusDay + tripLeg (نفس CheckpointRecorder في التطبيق)
+// PATCH /data/students/{id}.json — status + statusDay (نفس CheckpointRecorder في التطبيق)
 void updateStudentStatus(int index) {
   Location location = students[index].location;
   String body = "{\"status\":\"" + locationValue(location) + "\"";           // المكان
   String today = todayString();
   if (today.length() > 0) body += ",\"statusDay\":\"" + today + "\"";      // يوم الحالة
-  String leg = tripLegValue(location);
-  if (leg.length() > 0) body += ",\"tripLeg\":\"" + leg + "\"";            // اتجاه الراكب
   body += "}";
   String path = "/data/students/" + String(students[index].id) + ".json";
   sendToFirebase("PATCH", path, body, "حالة " + String(students[index].name) + " = " + locationValue(location));
@@ -493,34 +524,33 @@ String todayString() {
   return String(buffer);
 }
 
-// يقرأ حالة كل طالب: اليوم → نفس الحالة، يوم قديم أو ما فيه → البيت
+// يقرأ حالة كل طالب عند التشغيل
 void syncStudentsFromFirebase() {
   Serial.println("🔄 مزامنة حالة الطلاب من Firebase...");
-  String today = todayString();
   for (int i = 0; i < STUDENT_COUNT; i++) {
-    String json = getFromFirebase("/data/students/" + String(students[i].id) + ".json");
-    String status = jsonStringField(json, "status");
-    String statusDay = jsonStringField(json, "statusDay");
-    bool isFromToday = today.length() == 0 || statusDay == today;   // بدون وقت نعتمد الحالة كما هي
-    students[i].location = isFromToday ? locationFromStatus(status, jsonStringField(json, "tripLeg")) : HOME;
-    Serial.println("   " + String(students[i].name) + " ← " + locationTitle(students[i].location)
-                   + (isFromToday ? "" : " (حالة يوم سابق ← البيت)"));
+    refreshLocationFromFirebase(i);
+    Serial.println("   " + String(students[i].name) + " ← " + locationTitle(students[i].location));
   }
 }
 
-// قيمة status (+ tripLeg للراكب) → المكان
-Location locationFromStatus(const String& status, const String& tripLeg) {
-  if (status == "onBus") return tripLeg == "toHome" ? ON_BUS_TO_HOME : ON_BUS_TO_SCHOOL;
+// حالة طالب وحد من Firebase: حالة اليوم = كما هي، يوم قديم = البيت (نفس قاعدة التطبيق)
+// لو فشلت القراءة نخلي الحالة المحلية زي ما هي
+void refreshLocationFromFirebase(int index) {
+  String json = getFromFirebase("/data/students/" + String(students[index].id) + ".json");
+  if (json.length() == 0) return;                // ما وصل رد — نكمل بالحالة المحلية
+  String today = todayString();
+  bool isFromToday = today.length() == 0 || jsonStringField(json, "statusDay") == today;   // بدون وقت نعتمد الحالة
+  students[index].location = isFromToday ? locationFromStatus(jsonStringField(json, "status")) : HOME;
+}
+
+// قيمة status → المكان (نفس StudentLocation.statusValue في التطبيق)
+Location locationFromStatus(const String& status) {
+  if (status == "onBus") return ON_BUS;
   if (status == "offBus") return OFF_BUS;
   if (status == "atSchool") return AT_SCHOOL;
   if (status == "offSchool") return OFF_SCHOOL;
+  if (status == "onBusReturn") return ON_BUS_RETURN;
   return HOME;                                   // home أو ما فيه قيمة
-}
-
-String tripLegValue(Location location) {
-  if (location == ON_BUS_TO_SCHOOL) return "toSchool";
-  if (location == ON_BUS_TO_HOME) return "toHome";
-  return "";
 }
 
 // يطلع قيمة نص من JSON بسيط مثل {"status":"onBus"} — بدون مكتبة JSON
