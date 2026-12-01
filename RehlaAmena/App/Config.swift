@@ -19,6 +19,7 @@ enum Config {
         static let schoolsPath = "/data/schools"       // المدارس: /data/schools/{schoolId} فيها name
         static let checkpointsPath = "/checkpoints.json"   // مرور الطلاب عند نقاط التفتيش
         static let busStatePath = "/busState"          // حالة الحافلة الحية: /busState/{busId}.json (وزن المقاعد)
+        static let busStateCollectionPath = "/busState.json"   // كل الحافلات (للمسح في بدء يوم جديد)
         static let eventsCollectionPath = "/events"    // لمسارات حدث محدد: /events/{id}.json
         static let jsonSuffix = ".json"                // كل مسار في REST API لازم ينتهي بـ .json
         static let serverTimestamp = [".sv": "timestamp"]  // Firebase يحط وقت الخادم بالملي ثانية بدل هذي القيمة

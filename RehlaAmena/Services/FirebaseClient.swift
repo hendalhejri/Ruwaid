@@ -6,6 +6,7 @@ enum HTTPMethod: String {
     case put = "PUT"                                   // كتابة عنصر كامل في مسار محدد (يستبدله)
     case patch = "PATCH"                               // تعديل حقول محددة بدون مسح الباقي
     case post = "POST"                                 // إضافة عنصر جديد بمفتاح يولّده Firebase
+    case delete = "DELETE"                             // حذف مسار كامل (بدء يوم جديد في المحاكاة)
 }
 
 // الطلبات الأساسية على Firebase — تستخدمها كل خدمات Firebase بدل ما كل وحدة تكرر نفس الكود
@@ -14,6 +15,7 @@ protocol FirebaseRequesting {
     func get<Value: Decodable>(_ type: Value.Type, path: String, query: [URLQueryItem]) async throws -> Value   // قراءة + تحويل
     func send(_ body: [String: Any], to path: String, method: HTTPMethod) async throws                       // كتابة JSON
     func createIfAbsent(_ body: [String: Any], at path: String) async throws -> Bool                         // true = انكتب، false = موجود من قبل
+    func delete(at path: String) async throws                                                                // يحذف المسار وكل اللي تحته
 }
 
 // التنفيذ الحقيقي فوق URLSession
@@ -53,6 +55,11 @@ final class FirebaseClient: FirebaseRequesting {
         } catch TripServiceError.unexpectedStatus(let code) where code == Config.HTTP.preconditionFailedStatusCode {
             return false                                                        // جهاز ثاني كتبه قبلنا — مو خطأ
         }
+    }
+
+    func delete(at path: String) async throws {
+        let request = try makeRequest(path: path, method: .delete, query: [])   // DELETE بدون محتوى
+        _ = try await perform(request)
     }
 
     // MARK: - أدوات داخلية

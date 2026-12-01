@@ -16,6 +16,11 @@ final class FakeFirebaseClient: FirebaseRequesting {
         sentRequests.append((path: path, method: method, body: body))   // نسجّل بس
     }
 
+    // حذف: نسجّله كطلب DELETE
+    func delete(at path: String) async throws {
+        sentRequests.append((path: path, method: .delete, body: [:]))
+    }
+
     // كتابة مشروطة: لو المسار موجود (في responses أو انكتب قبل) ترجع false مثل 412 من Firebase
     func createIfAbsent(_ body: [String: Any], at path: String) async throws -> Bool {
         guard responses[path] == nil, !sentRequests.contains(where: { $0.path == path }) else { return false }

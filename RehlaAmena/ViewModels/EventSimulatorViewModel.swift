@@ -25,6 +25,7 @@ final class EventSimulatorViewModel: ObservableObject {
     @Published private(set) var statusMessage: String?             // آخر عملية نجحت
     @Published private(set) var errorMessage: String?              // آخر خطأ (يظهر بالأحمر)
     @Published private(set) var seatsOccupied = false              // حساس المقاعد يقيس وزن؟
+    @Published var isConfirmingNewDay = false                      // رسالة التأكيد قبل المسح
 
     let audience: SimulatorAudience                    // ولي أمر أو سائق
     let checkpointButtons: [(title: String, checkpoint: CheckpointKind, direction: PassDirection)] = [
@@ -43,6 +44,7 @@ final class EventSimulatorViewModel: ObservableObject {
     private let checkpointLog: CheckpointLog           // المرورات (للطفل المنسي)
     private let busStates: BusStateRepository          // وزن المقاعد
     private let eventFeed: TripEventFeed               // الأحداث (لتجاوز المهلة)
+    private let dayReset: DemoDayResetting             // "بدء يوم جديد"
 
     convenience init(audience: SimulatorAudience) {
         self.init(audience: audience,
@@ -54,7 +56,8 @@ final class EventSimulatorViewModel: ObservableObject {
                   recorder: CheckpointRecorder(),
                   checkpointLog: FirebaseCheckpointService(),
                   busStates: FirebaseBusStateService(),
-                  eventFeed: FirebaseEventService())
+                  eventFeed: FirebaseEventService(),
+                  dayReset: DemoDayResetService())
     }
 
     init(audience: SimulatorAudience,
@@ -66,7 +69,8 @@ final class EventSimulatorViewModel: ObservableObject {
          recorder: CheckpointRecording,
          checkpointLog: CheckpointLog,
          busStates: BusStateRepository,
-         eventFeed: TripEventFeed) {
+         eventFeed: TripEventFeed,
+         dayReset: DemoDayResetting) {
         self.audience = audience
         self.eventPublisher = eventPublisher
         self.absenceRegistry = absenceRegistry
@@ -77,6 +81,7 @@ final class EventSimulatorViewModel: ObservableObject {
         self.checkpointLog = checkpointLog
         self.busStates = busStates
         self.eventFeed = eventFeed
+        self.dayReset = dayReset
     }
 
     // MARK: - نصوص الشاشة
@@ -253,6 +258,19 @@ final class EventSimulatorViewModel: ObservableObject {
             try await immediate.writeDueAlerts(passes: try await self.checkpointLog.fetchRecentPasses(),
                                                events: try await self.eventFeed.fetchRecentEvents(),
                                                studentIds: Set(students.keys), studentBus: students.mapValues(\.busId), now: Date())
+        }
+    }
+
+    // MARK: - بدء يوم جديد
+
+    func requestNewDay() { isConfirmingNewDay = true }  // يطلع التأكيد أول
+
+    // بعد التأكيد: يمسح مرور اليوم والتنبيهات ووزن المقاعد، ويرجّع كل الطلاب للبيت
+    func startNewDay() {
+        perform(success: nil) {
+            let count = try await self.dayReset.startNewDay()
+            self.seatsOccupied = false
+            self.statusMessage = "بدأ يوم جديد: انمسحت المرورات والتنبيهات ووزن المقاعد، و\(count) طالب رجعوا للبيت. أعيدي تشغيل Wokwi عشان يتزامن"
         }
     }
 

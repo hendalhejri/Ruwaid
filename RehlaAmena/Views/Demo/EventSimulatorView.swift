@@ -17,6 +17,8 @@ struct EventSimulatorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                ScenarioButton(title: "🌅 بدء يوم جديد", icon: "sunrise.fill",            // قبل العرض
+                               isUrgent: false, isDisabled: viewModel.isSending, action: viewModel.requestNewDay)
                 targetSection
                 SectionTitle(text: "نقاط التفتيش (قارئ UHF)")
                 ForEach(viewModel.checkpointButtons, id: \.title) { button in
@@ -44,6 +46,12 @@ struct EventSimulatorView: View {
         .navigationTitle("محاكاة الأحداث")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { viewModel.loadTargets() }
+        .alert("بدء يوم جديد؟", isPresented: $viewModel.isConfirmingNewDay) {   // تأكيد قبل المسح
+            Button("امسح وابدأ", role: .destructive, action: viewModel.startNewDay)
+            Button("إلغاء", role: .cancel) {}
+        } message: {
+            Text("بيمسح كل المرور والتنبيهات ووزن المقاعد، ويرجّع كل الطلاب للبيت. بيانات الطلاب والسائقين والغياب ما تتأثر.")
+        }
     }
 
     // اختيار الطفل: داخل صلاحيتك (يوصلك تنبيه) أو خارجها (اختبار: ما يوصل)
