@@ -3,12 +3,17 @@ import SwiftUI
 // بطاقة حالة الطفل مع خطوات الرحلة
 struct ChildStatusCard: View {
     let child: Child
+    let legTitle: String                               // "رحلة الذهاب" أو "رحلة العودة"
     let statusTitle: String
     let statusKind: EventKind
     let steps: [TripStepInfo]
 
     var body: some View {
         VStack(spacing: 18) {
+            Label(legTitle, systemImage: "point.topleft.down.to.point.bottomright.curvepath")   // أي رحلة الحين
+                .font(.caption.bold())
+                .opacity(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 12) {
                 InitialAvatar(initial: child.initial)
                 VStack(alignment: .leading, spacing: 4) {

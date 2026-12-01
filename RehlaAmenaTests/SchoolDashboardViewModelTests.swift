@@ -36,11 +36,32 @@ final class SchoolDashboardViewModelTests: XCTestCase {
         await dashboard.refresh()
         let rows = Dictionary(uniqueKeysWithValues: dashboard.studentRows.map { ($0.id, $0.statusTitle) })
         XCTAssertEqual(rows["student_01"], "نزل من الباص")
-        XCTAssertEqual(rows["student_02"], "في الباص")
+        XCTAssertEqual(rows["student_02"], "في الباص · ذهاب")
         XCTAssertEqual(rows["student_03"], "لم تركب بعد", "كل الحافلات")
         XCTAssertEqual(dashboard.offBusStudents.map(\.id), ["student_01"])
         XCTAssertEqual(dashboard.studentsOnBoardCount, 1)
         XCTAssertEqual(dashboard.busCards.first { $0.busId == "bus_1" }?.onBoard, 1)
+    }
+
+    func testReturnTripStatesHaveClearArabicTitles() async {
+        let start = Fixture.nowMilliseconds - 600_000
+        func at(_ minute: Double) -> Double { start + minute * 60_000 }
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "a1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: at(0)),
+            "a2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: at(1)),
+            "a3": Fixture.passJSON(student: "student_01", "schoolGate", "in", timestamp: at(2)),
+            "a4": Fixture.passJSON(student: "student_01", "schoolGate", "out", timestamp: at(3)),    // سلمان: طلع
+            "b1": Fixture.passJSON(student: "student_02", "busDoor", "in", timestamp: at(0)),
+            "b2": Fixture.passJSON(student: "student_02", "busDoor", "out", timestamp: at(1)),
+            "b3": Fixture.passJSON(student: "student_02", "schoolGate", "in", timestamp: at(2)),
+            "b4": Fixture.passJSON(student: "student_02", "schoolGate", "out", timestamp: at(3)),
+            "b5": Fixture.passJSON(student: "student_02", "busDoor", "in", timestamp: at(4))         // دانة: ركبت للعودة
+        ])
+        await dashboard.refresh()
+        let rows = Dictionary(uniqueKeysWithValues: dashboard.studentRows.map { ($0.id, $0.statusTitle) })
+        XCTAssertEqual(rows["student_01"], "طلع من المدرسة · بانتظار الباص")
+        XCTAssertEqual(rows["student_02"], "في الباص · عودة")
+        XCTAssertEqual(dashboard.studentsOnBoardCount, 1, "الراكب للعودة ينحسب داخل الباص")
     }
 
     func testSchoolSeesOnlySchoolAlertsAndWritesDueEscalation() async {

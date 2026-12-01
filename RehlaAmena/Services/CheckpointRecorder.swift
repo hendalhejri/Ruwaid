@@ -43,13 +43,12 @@ final class CheckpointRecorder: CheckpointRecording {
         resolver.timeline(of: studentId, passes: try await log.fetchRecentPasses(), day: DayFormatter.today).location
     }
 
-    // نسخة الحالة مع يومها واتجاه الرحلة — ESP32 يقراها لما يعاد تشغيله عشان ما يختلف عن التطبيق
+    // نسخة الحالة مع يومها — ESP32 يقراها قبل كل مرور عشان ما يختلف عن التطبيق
     private func mirrorStatus(_ location: StudentLocation, of studentId: String) async throws {
-        var body: [String: Any] = [
-            StudentStatusField.status: location.statusValue,           // home | onBus | offBus | atSchool | offSchool
+        let body: [String: Any] = [
+            StudentStatusField.status: location.statusValue,           // home | onBus | offBus | atSchool | offSchool | onBusReturn
             StudentStatusField.statusDay: DayFormatter.today           // حالة اليوم بس
         ]
-        if let leg = location.tripLegValue { body[StudentStatusField.tripLeg] = leg }   // للراكب فقط
         try await client.send(body, to: FirebasePath.item(studentId, in: Config.Firebase.studentsPath), method: .patch)
     }
 }
@@ -63,15 +62,7 @@ extension StudentLocation {
         case .offBus: "offBus"
         case .atSchool: "atSchool"
         case .offSchool: "offSchool"
-        }
-    }
-
-    // اتجاه الرحلة للراكب (نفس القيم في ESP32)، nil لغير الراكب
-    var tripLegValue: String? {
-        switch self {
-        case .onBus(.toSchool): "toSchool"
-        case .onBus(.toHome): "toHome"
-        default: nil
+        case .onBusReturn: "onBusReturn"               // راكب للعودة — ما يحتاج حقل ثاني يحدد الاتجاه
         }
     }
 }

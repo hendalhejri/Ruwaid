@@ -1,5 +1,5 @@
 #if DEBUG   // أداة عرض فقط — ما تنبني في نسخة المتجر (Release)، عشان ما يوصل كود مسح للمستخدمين
-import Foundation                                      // NSNull
+import Foundation                                      // الأنواع الأساسية
 
 // "بدء يوم جديد" في المحاكاة: يمسح بيانات اليوم التشغيلية ويرجّع كل الطلاب للبيت
 // يمسح: /checkpoints و /events و /busState — وما يلمس /data (إلا status) ولا /absences ولا /trip
@@ -39,12 +39,11 @@ final class DemoDayResetService: DemoDayResetting {
         Config.Firebase.busStateCollectionPath         // /busState.json
     ]
 
-    // status = home ليوم اليوم، و tripLeg يتمسح (NSNull = null في Firebase = حذف الحقل)
+    // status = home ليوم اليوم
     private func resetStatus(of studentId: String) async throws {
         let body: [String: Any] = [
             StudentStatusField.status: StudentLocation.home.statusValue,
-            StudentStatusField.statusDay: DayFormatter.today,
-            StudentStatusField.tripLeg: NSNull()
+            StudentStatusField.statusDay: DayFormatter.today
         ]
         try await client.send(body, to: FirebasePath.item(studentId, in: Config.Firebase.studentsPath), method: .patch)
     }

@@ -27,7 +27,7 @@ final class CheckpointLogicTests: XCTestCase {
             pass("p6", .busDoor, .out, minute: 6)       // وصل البيت
         ]
         let timeline = resolver.timeline(of: "s1", passes: passes.shuffled(), day: DayFormatter.today)   // الترتيب من الوقت مو من المصفوفة
-        XCTAssertEqual(timeline.transitions.map(\.to), [.onBus(.toSchool), .offBus, .atSchool, .offSchool, .onBus(.toHome), .home])
+        XCTAssertEqual(timeline.transitions.map(\.to), [.onBus, .offBus, .atSchool, .offSchool, .onBusReturn, .home])
         XCTAssertEqual(timeline.location, .home)
         XCTAssertTrue(timeline.anomalyPassIds.isEmpty)
     }
@@ -39,13 +39,49 @@ final class CheckpointLogicTests: XCTestCase {
             pass("p3", .schoolGate, .in, minute: 3)     // دخل المدرسة وهو داخل الباص ✗
         ]
         let timeline = resolver.timeline(of: "s1", passes: passes, day: DayFormatter.today)
-        XCTAssertEqual(timeline.location, .onBus(.toSchool), "القراءات الغريبة ما تغيّر المكان")
+        XCTAssertEqual(timeline.location, .onBus, "القراءات الغريبة ما تغيّر المكان")
         XCTAssertEqual(timeline.anomalyPassIds, ["p1", "p3"])
     }
 
+    // كل خانات الجدول: ٦ أماكن × نقطتين × اتجاهين = ٢٤ — الجدول المتوقع مكتوب هنا مستقل عن كود التطبيق
+    // وهو نفسه جدول TRANSITIONS في ESP32/Wokwi/sketch.ino
+    func testTransitionTableCoversEveryCell() {
+        let expected: [String: StudentLocation] = [
+            "home|busDoor|in": .onBus,                 // ذهاب: ركب
+            "onBus|busDoor|out": .offBus,              // ذهاب: نزل
+            "offBus|schoolGate|in": .atSchool,         // ذهاب: دخل المدرسة
+            "atSchool|schoolGate|out": .offSchool,     // عودة: طلع من المدرسة
+            "offSchool|busDoor|in": .onBusReturn,      // عودة: ركب
+            "onBusReturn|busDoor|out": .home           // عودة: وصل البيت
+        ]
+        var checked = 0
+        for location in StudentLocation.allCases {
+            for checkpoint in CheckpointKind.allCases {
+                for direction in [PassDirection.in, .out] {
+                    let key = "\(location)|\(checkpoint.rawValue)|\(direction.rawValue)"
+                    XCTAssertEqual(resolver.nextLocation(from: location, checkpoint: checkpoint, direction: direction), expected[key],
+                                   "الخانة \(key): المسموح ينقل للمكان الصحيح، وغيره nil (anomaly)")
+                    checked += 1
+                }
+            }
+        }
+        XCTAssertEqual(checked, 24, "كل الخانات")
+        XCTAssertEqual(StudentLocationResolver.transitions.count, 6, "ستة انتقالات مسموحة بس")
+    }
+
+    func testOffBusThenBusDoorInIsAnomalyNotReturnTrip() {
+        // البلاغ: ESP32 قبلها كرحلة عودة والتطبيق رفضها — لازم يدخل المدرسة أول
+        XCTAssertNil(resolver.nextLocation(from: .offBus, checkpoint: .busDoor, direction: .in))
+        let timeline = resolver.timeline(of: "s1", passes: [pass("p1", .busDoor, .in, minute: 1), pass("p2", .busDoor, .out, minute: 2),
+                                                             pass("p3", .busDoor, .in, minute: 3)], day: DayFormatter.today)
+        XCTAssertEqual(timeline.location, .offBus)
+        XCTAssertEqual(timeline.anomalyPassIds, ["p3"])
+        XCTAssertFalse(timeline.isOnReturnLeg)
+    }
+
     func testBusDoorOutMeansOffBusInMorningAndHomeInAfternoon() {
-        XCTAssertEqual(resolver.nextLocation(from: .onBus(.toSchool), checkpoint: .busDoor, direction: .out), .offBus)
-        XCTAssertEqual(resolver.nextLocation(from: .onBus(.toHome), checkpoint: .busDoor, direction: .out), .home)
+        XCTAssertEqual(resolver.nextLocation(from: .onBus, checkpoint: .busDoor, direction: .out), .offBus)
+        XCTAssertEqual(resolver.nextLocation(from: .onBusReturn, checkpoint: .busDoor, direction: .out), .home)
     }
 
     func testOtherStudentsAndOtherDaysAreIgnored() {
@@ -88,7 +124,7 @@ final class CheckpointLogicTests: XCTestCase {
 
     private func timeline(endingAt location: StudentLocation, passId: String, minutesAgo: Double) -> LocationTimeline {
         let time = Fixture.nowMilliseconds - minutesAgo * 60_000
-        let transition = LocationTransition(passId: passId, checkpoint: .busDoor, direction: .out, from: .onBus(.toSchool), to: location, timestamp: time)
+        let transition = LocationTransition(passId: passId, checkpoint: .busDoor, direction: .out, from: .onBus, to: location, timestamp: time)
         return LocationTimeline(location: location, transitions: [transition], anomalyPassIds: [])
     }
 

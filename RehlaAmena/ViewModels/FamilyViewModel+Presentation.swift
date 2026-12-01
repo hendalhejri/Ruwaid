@@ -53,11 +53,16 @@ extension FamilyViewModel {
         return timeline.location.status(isFemale: child.profile.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
     }
 
-    // ثلاث خطوات بالنقاط: الذهاب 🚌 ركب → 🚌 نزل → 🏫 دخل المدرسة ، وبعد ما يطلع: 🏫 طلع → 🚌 ركب → 🏠 وصل البيت
+    // "رحلة الذهاب" أو "رحلة العودة" فوق بطاقة الطفل — العودة تبدأ لما يطلع من المدرسة
+    func legTitle(ofChild id: String) -> String {
+        timeline(ofChild: id).isOnReturnLeg ? "رحلة العودة" : "رحلة الذهاب"
+    }
+
+    // ثلاث خطوات بالنقاط: الذهاب 🚌 ركب → 🚌 نزل → 🏫 دخل المدرسة ، وبعد ما يطلع: 🏫 طلع من المدرسة → 🚌 ركب → 🏠 وصل البيت
     func steps(ofChild id: String) -> [TripStepInfo] {
-        let transitions = timeline(ofChild: id).transitions
-        let isReturnLeg = transitions.contains { $0.to == .offSchool }
-        let stages = isReturnLeg ? Self.returnStages : Self.morningStages
+        let timeline = timeline(ofChild: id)
+        let transitions = timeline.isOnReturnLeg ? timeline.transitions.filter(\.isReturnLeg) : timeline.transitions   // كل رحلة وأوقاتها
+        let stages = timeline.isOnReturnLeg ? Self.returnStages : Self.morningStages
         return stages.enumerated().map { index, stage in
             let reachedAt = transitions.last { $0.to == stage.location }       // آخر مرة وصل لهالمكان
             let time = reachedAt.map { Date(millisecondsSince1970: $0.timestamp).arabicShortTime }
@@ -72,14 +77,14 @@ extension FamilyViewModel {
     }
 
     private static let morningStages = [
-        TimelineStage(title: "🚌 ركب", location: .onBus(.toSchool)),
+        TimelineStage(title: "🚌 ركب", location: .onBus),
         TimelineStage(title: "🚌 نزل", location: .offBus),
         TimelineStage(title: "🏫 دخل المدرسة", location: .atSchool)
     ]
 
     private static let returnStages = [
-        TimelineStage(title: "🏫 طلع", location: .offSchool),
-        TimelineStage(title: "🚌 ركب", location: .onBus(.toHome)),
+        TimelineStage(title: "🏫 طلع من المدرسة", location: .offSchool),
+        TimelineStage(title: "🚌 ركب", location: .onBusReturn),
         TimelineStage(title: "🏠 وصل البيت", location: .home)
     ]
 

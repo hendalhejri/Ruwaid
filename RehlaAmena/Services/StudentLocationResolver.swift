@@ -1,20 +1,34 @@
 import Foundation                                      // Date
 
-// يستنتج مكان الطالب من سلسلة مروره اليوم — منطق بحت بدون شبكة (نفس القاعدة مكتوبة في ESP32)
-// كل يوم يبدأ والطالب home، وبس الانتقالات الستة المسموحة تغيّر مكانه؛ أي مرور ثاني = قراءة غير متوقعة
+// انتقال مسموح في الجدول
+struct AllowedTransition: Equatable {
+    let from: StudentLocation                          // المكان قبل
+    let checkpoint: CheckpointKind                     // النقطة
+    let direction: PassDirection                       // الاتجاه
+    let to: StudentLocation                            // المكان بعد
+}
+
+// يستنتج مكان الطالب من سلسلة مروره اليوم — منطق بحت بدون شبكة
+// كل يوم يبدأ والطالب home، وبس الانتقالات الستة في الجدول تغيّر مكانه؛ أي مرور ثاني = قراءة غير متوقعة (anomaly)
 struct StudentLocationResolver {
 
+    // ⚠️ جدول الانتقالات الوحيد — لازم يطابق جدول TRANSITIONS في ESP32/Wokwi/sketch.ino حرفيًا
+    // (لو عدّلتي هنا عدّلي هناك، والاختبار CheckpointLogicTests.testTransitionTableCoversEveryCell يتأكد من كل خانة)
+    static let transitions: [AllowedTransition] = [
+        // ذهاب
+        AllowedTransition(from: .home, checkpoint: .busDoor, direction: .in, to: .onBus),            // ركب من البيت
+        AllowedTransition(from: .onBus, checkpoint: .busDoor, direction: .out, to: .offBus),         // نزل عند المدرسة
+        AllowedTransition(from: .offBus, checkpoint: .schoolGate, direction: .in, to: .atSchool),    // دخل المدرسة
+        // عودة
+        AllowedTransition(from: .atSchool, checkpoint: .schoolGate, direction: .out, to: .offSchool),   // طلع من المدرسة
+        AllowedTransition(from: .offSchool, checkpoint: .busDoor, direction: .in, to: .onBusReturn),    // ركب للعودة
+        AllowedTransition(from: .onBusReturn, checkpoint: .busDoor, direction: .out, to: .home)         // وصل البيت
+    ]
+
     // الانتقال المسموح من مكان معيّن عند نقطة واتجاه — nil = ما يناسب الحالة (anomaly)
+    // مثال: offBus + busDoor in = nil، لازم يدخل المدرسة أول
     func nextLocation(from location: StudentLocation, checkpoint: CheckpointKind, direction: PassDirection) -> StudentLocation? {
-        switch (location, checkpoint, direction) {
-        case (.home, .busDoor, .in): .onBus(.toSchool)                 // ركب من البيت
-        case (.onBus(.toSchool), .busDoor, .out): .offBus              // نزل عند المدرسة
-        case (.offBus, .schoolGate, .in): .atSchool                    // دخل المدرسة
-        case (.atSchool, .schoolGate, .out): .offSchool                // طلع من المدرسة
-        case (.offSchool, .busDoor, .in): .onBus(.toHome)              // ركب للعودة
-        case (.onBus(.toHome), .busDoor, .out): .home                  // نزل عند البيت
-        default: nil                                                   // أي شي ثاني ما يناسب مكانه
-        }
+        Self.transitions.first { $0.from == location && $0.checkpoint == checkpoint && $0.direction == direction }?.to
     }
 
     // يعيد تشغيل مرور الطالب في يوم معيّن بالترتيب

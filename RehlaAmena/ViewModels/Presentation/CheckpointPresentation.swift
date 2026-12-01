@@ -25,6 +25,7 @@ extension LocationTransition {
         case .offBus: "\(words.gotOff) \(childName) من الباص"
         case .atSchool: "\(words.entered) \(childName) المدرسة"
         case .offSchool: "\(words.left) \(childName) من المدرسة"
+        case .onBusReturn: "\(words.boarded) \(childName) باص العودة"
         case .home: "\(words.arrived) \(childName) البيت"
         }
     }
@@ -39,7 +40,7 @@ extension LocationTransition {
 
     var iconName: String {
         switch to {
-        case .onBus, .offBus: "bus"
+        case .onBus, .offBus, .onBusReturn: "bus"
         case .atSchool, .offSchool: "graduationcap"
         case .home: "house.fill"
         }
@@ -62,10 +63,19 @@ extension StudentLocation {
         let words = GenderedWords(isFemale: isFemale)
         return switch self {
         case .home: arrivedHomeToday ? ("\(words.arrived) البيت", .safe) : (words.notBoarded, .info)
-        case .onBus: ("في الباص", .safe)
+        case .onBus: ("في الباص · ذهاب", .safe)
         case .offBus: ("\(words.gotOff) من الباص", .warning)                // لازم يدخل المدرسة
         case .atSchool: ("في المدرسة", .safe)
-        case .offSchool: ("\(words.left) من المدرسة", .warning)             // لازم يركب الباص
+        case .offSchool: ("\(words.left) من المدرسة · بانتظار الباص", .warning)   // لازم يركب الباص
+        case .onBusReturn: ("في الباص · عودة", .safe)                        // راكب للبيت
+        }
+    }
+
+    // الرحلة اللي ينتمي لها المكان (للـ Serial والعرض)
+    var tripTitle: String {
+        switch self {
+        case .home, .onBus, .offBus: "رحلة الذهاب"
+        case .atSchool, .offSchool, .onBusReturn: "رحلة العودة"
         }
     }
 }

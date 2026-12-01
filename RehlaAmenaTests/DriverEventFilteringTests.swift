@@ -100,7 +100,7 @@ final class DriverEventFilteringTests: XCTestCase {
         ])
         let session = makeSession(driverId: "driver_1")
         await session.refresh()
-        XCTAssertEqual(session.students.first { $0.id == "student_01" }?.locationTitle, "في الباص")
+        XCTAssertEqual(session.students.first { $0.id == "student_01" }?.locationTitle, "في الباص · ذهاب")
         XCTAssertEqual(session.students.first { $0.id == "student_07" }?.locationTitle, "لم تركب بعد")
     }
 

@@ -18,7 +18,7 @@ final class DemoDayResetTests: XCTestCase {
         let statusWrites = client.sentRequests.filter { $0.path.hasPrefix("/data/students/") }
         XCTAssertEqual(statusWrites.count, 4, "كل الطلاب")
         XCTAssertTrue(statusWrites.allSatisfy { $0.method == .patch && $0.body["status"] as? String == "home" })
-        XCTAssertTrue(statusWrites.allSatisfy { $0.body["tripLeg"] is NSNull }, "اتجاه الرحلة يتمسح")
+        XCTAssertTrue(statusWrites.allSatisfy { $0.body["statusDay"] as? String == DayFormatter.today }, "حالة اليوم")
         let touched = Set(client.sentRequests.map(\.path))
         XCTAssertFalse(touched.contains { $0.hasPrefix("/absences") || $0.hasPrefix("/trip") || $0 == "/data.json" },
                        "ما يلمس /absences ولا /trip ولا /data كاملة")

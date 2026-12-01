@@ -17,6 +17,7 @@ struct HomeView: View {
                     } label: {
                         let status = family.status(ofChild: child.id)
                         ChildStatusCard(child: child,
+                                        legTitle: family.legTitle(ofChild: child.id),
                                         statusTitle: status.title,
                                         statusKind: status.kind,
                                         steps: family.steps(ofChild: child.id))

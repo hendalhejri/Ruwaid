@@ -58,6 +58,36 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.todayEvents.map(\.title), ["نزل سلمان من الباص", "ركب سلمان الباص"], "الأحدث أول، وأطفالي فقط")
     }
 
+    func testReturnTripSwitchesTimelineAndTitle() async {
+        let start = Fixture.nowMilliseconds - 600_000
+        func at(_ minute: Double) -> Double { start + minute * 60_000 }
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: at(0)),
+            "p2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: at(1)),
+            "p3": Fixture.passJSON(student: "student_01", "schoolGate", "in", timestamp: at(2)),
+            "p4": Fixture.passJSON(student: "student_01", "schoolGate", "out", timestamp: at(3))   // طلع من المدرسة → العودة
+        ])
+        await viewModel.refresh()
+        XCTAssertEqual(viewModel.legTitle(ofChild: "student_01"), "رحلة العودة")
+        XCTAssertEqual(viewModel.steps(ofChild: "student_01").map(\.title), ["🏫 طلع من المدرسة", "🚌 ركب", "🏠 وصل البيت"])
+        XCTAssertEqual(viewModel.steps(ofChild: "student_01").map(\.isDone), [true, false, false])
+        XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "طلع من المدرسة · بانتظار الباص")
+
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: at(0)),
+            "p2": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: at(1)),
+            "p3": Fixture.passJSON(student: "student_01", "schoolGate", "in", timestamp: at(2)),
+            "p4": Fixture.passJSON(student: "student_01", "schoolGate", "out", timestamp: at(3)),
+            "p5": Fixture.passJSON(student: "student_01", "busDoor", "in", timestamp: at(4)),     // ركب للعودة
+            "p6": Fixture.passJSON(student: "student_01", "busDoor", "out", timestamp: at(5))     // وصل البيت
+        ])
+        await viewModel.refresh()
+        XCTAssertEqual(viewModel.steps(ofChild: "student_01").map(\.isDone), [true, true, true])
+        XCTAssertEqual(viewModel.status(ofChild: "student_01").title, "وصل البيت")
+        XCTAssertEqual(Array(viewModel.todayEvents.prefix(3).map(\.title)), ["وصل سلمان البيت", "ركب سلمان باص العودة", "طلع سلمان من المدرسة"])
+        XCTAssertEqual(viewModel.legTitle(ofChild: "student_02"), "رحلة الذهاب", "دانة ما طلعت من المدرسة")
+    }
+
     func testAbsenceShowsGenderedStatus() async {
         client.responses["/absences.json"] = Fixture.collection([
             "a1": Fixture.absenceJSON(studentId: "student_02", busId: "bus_1", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds)
