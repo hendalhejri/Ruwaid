@@ -68,7 +68,9 @@ RehlaAmena/
 │   ├── StudentLocationResolver.swift  يستنتج المكان من سلسلة المرور (الانتقالات الستة)
 │   ├── PassDirectionDetector.swift    in/out من ترتيب الهوائيين لكل طالب
 │   ├── CheckpointAlertPolicy.swift    المهل والتصعيد ومين يستقبل
-│   ├── TripEndInspector.swift         مين منسي لما تنتهي الرحلة
+│   ├── TripEndInspector.swift         مين منسي لما تنتهي الرحلة (قاعدة بحتة)
+│   ├── TripEndService.swift           protocol TripEnding: يفحص ويكتب childLeftOnBus (زر السائق + المحاكاة)
+│   ├── DemoDayResetService.swift      protocol DemoDayResetting: «بدء يوم جديد» (Debug فقط)
 │   ├── FirebaseCheckpointService.swift protocol CheckpointLog (/checkpoints)
 │   ├── FirebaseBusStateService.swift  protocol BusStateRepository (/busState)
 │   ├── CheckpointRecorder.swift       يسجّل المرور ويتحقق (anomaly)
@@ -113,11 +115,11 @@ RehlaAmena/
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
 
-RehlaAmenaTests/         اختبارات XCTest (٥٤ اختبار)
+RehlaAmenaTests/         اختبارات XCTest (٥٨ اختبار)
 ├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
 ├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
 ├── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift
-└── CheckpointLogicTests.swift · CheckpointServicesTests.swift · SchoolDashboardViewModelTests.swift
+└── CheckpointLogicTests.swift · CheckpointServicesTests.swift · SchoolDashboardViewModelTests.swift · DemoDayResetTests.swift
 
 ESP32/
 ├── Wokwi/               sketch.ino · diagram.json · libraries.txt (محاكاة الحساسات)
@@ -382,6 +384,11 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
                                            وزن بدون طالب → المدرسة فقط
 ```
 
+**مين يضغط «إنهاء الرحلة»؟** ثلاث أماكن، وكلها نفس القاعدة (`TripEndInspector`):
+- **زر في رئيسية السائق**، يمر عبر `TripEndService` وبعده دورة فورية، فالشاشة الحمراء تطلع مباشرة.
+- **زر ESP32 / Wokwi** (`checkEndTripButton`).
+- **صفحة المحاكاة**، ونفس `TripEndService`.
+
 ### المهل الثانية
 
 | الحالة | المهلة (Debug) | التنبيه | يوصل لـ |
@@ -400,6 +407,20 @@ convenience init() {   // التطبيق يستخدم الخدمات الحقي�
 | `childLeftOnBus` | ✓ (أول) | — | — |
 | `childLeftOnBusEscalated` | — | ✓ لو الطالب معروف | ✓ |
 | `missedSchoolEntry` / `missedBusBoarding` | — | ✓ | ✓ |
+
+### مزامنة ESP32 مع التطبيق
+
+‏`status` لحاله ما يكفي عشان ESP32 يكمّل بعد إعادة التشغيل: `onBus` ما يقول ذهاب ولا عودة، و`status` ممكن يكون من أمس. فاللي يكتب الحالة (`CheckpointRecorder` في التطبيق، و`updateStudentStatus` في ESP32) يكتب معها:
+
+```
+/data/students/{id}: { status: "onBus", statusDay: "2026-12-01", tripLeg: "toSchool" }
+```
+
+وعند التشغيل يقرأها ESP32 (`syncStudentsFromFirebase`): حالة اليوم تبقى زي ما هي، وحالة يوم سابق تعتبر `home`، نفس قاعدة «كل يوم يبدأ من البيت» في `StudentLocationResolver`. والتاريخ يجي من NTP بتوقيت السعودية. ومع هذا، المرجع دائمًا `/checkpoints`، و`status` نسخة للعرض والمزامنة بس.
+
+### «بدء يوم جديد» (للعرض)
+
+‏`DemoDayResetService` يمسح البيانات التشغيلية بس (`/checkpoints` و`/events` و`/busState`)، ويرجّع `status` كل الطلاب `home`، بعد رسالة تأكيد. ما يلمس `/data` ولا `/absences` ولا `/trip`. الكود كله داخل `#if DEBUG`، فما فيه كود مسح في نسخة المتجر.
 
 ### مين يحسب المهل بدون خادم؟
 
@@ -590,7 +611,7 @@ DriverSessionViewModel (كل ٣ ثواني)
   2. **Security Rules** تطبّق نفس القواعد على الخادم، مثلًا السائق ما يقرأ `/data/students/{id}` إلا لو `busId` = حافلته المكلّف فيها اليوم.
   3. نقل الكتابة على `/events` لحساب جهاز ESP32 خاص.
 - **المهل يحسبها أي تطبيق مفتوح:** لو ما فيه ولا تطبيق مفتوح وقت انتهاء المهلة، التصعيد يتأخر لين ينفتح واحد. الحل الحقيقي Scheduled Cloud Function.
-- **حالة ESP32 محلية:** يبدأ كل تشغيل والطلاب في البيت، ويقرر `anomaly` من ذاكرته. التطبيق دائمًا يستنتج من `/checkpoints` كاملة، فلو اختلفوا التطبيق هو المرجع.
+- **مزامنة ESP32 عند التشغيل بس:** يقرأ حالة الطلاب لما يشتغل، وبعدها يقرر `anomaly` من ذاكرته. لو تغيّر شي من التطبيق وهو شغّال، ما يدري لين يعاد تشغيله. والتطبيق دائمًا يستنتج من `/checkpoints` كاملة، فهو المرجع.
 - **قارئ UHF واحد لكل نقطة بهوائيين:** لو طالب ما انقرت بطاقته (ضايعة أو مغطاة)، ما ينسجل مروره. حساس الوزن يغطي جزء من هذا للطفل المنسي بس.
 - **حساس الوزن مجموع:** يعرف إن فيه أحد، ما يعرف مين ولا وين.
 - **هوية المستخدم تجريبية:** ولي الأمر ثابت `parent_01`، والسائق يدخل برمز بدون كلمة مرور.
