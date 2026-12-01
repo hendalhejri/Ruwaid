@@ -14,6 +14,9 @@
 //   - حساس وزن HX711 واحد = مجموع وزن المقاعد (ما فيه مقعد مخصص لأحد).
 //   - زر "إنهاء الرحلة": طالب حالته onBus أو وزن فوق الحد → childLeftOnBus للسائق + LED أحمر وبازر.
 //     التصعيد بعد المهلة يحسبه التطبيق (ما عندنا خادم).
+//   - موثوقية الإرسال: أي فشل (مثل -1 اتصال مؤقت) يعيد المحاولة لحد ٣ مرات. ولو فشلت كل المحاولات
+//     لتسجيل مرور عند نقطة تفتيش، حالة الطالب المحلية ما تتغير أبدًا (عشان ما يختلف عن /checkpoints
+//     اللي ما انكتب فيها المرور أصلًا)، وبس يطبع تحذير بدل ما يفترض إنه نجح.
 //
 // المسارات والحقول (مطابقة للتطبيق):
 //   POST  /checkpoints.json          { studentId, checkpoint, direction, busId, schoolId, timestamp }  ← CheckpointPass
@@ -94,6 +97,8 @@ const unsigned long WEIGHT_READ_INTERVAL_MS = 1000;   // نقرأ الوزن ك�
 const int BUZZER_FREQUENCY_HZ = 2000;            // نغمة الإنذار
 const unsigned long ALARM_BEEP_MS = 400;         // طول كل نغمة/سكوت
 const int HTTP_OK = 200;                         // Firebase يرد 200 عند النجاح
+const int HTTP_MAX_ATTEMPTS = 3;                 // عدد محاولات الإرسال قبل ما نعتبره فشل نهائي
+const unsigned long HTTP_RETRY_DELAY_MS = 300;   // انتظار قصير بين المحاولات
 
 // ===================== الحالة =====================
 HX711 scale;                                     // حساس الوزن
@@ -142,11 +147,11 @@ bool anyStudentOnBus();
 void startAlarm();
 void checkAlarmCleared();
 void updateAlarm();
-void postCheckpoint(int index, const String& direction);
+bool postCheckpoint(int index, const String& direction);
 void postEvent(const String& type, const String& studentId, const String& checkpoint);
 void updateStudentStatus(int index);
 void updateSeatWeight(float kilograms);
-void sendToFirebase(const String& method, const String& path, const String& body, const String& description);
+bool sendToFirebase(const String& method, const String& path, const String& body, const String& description);
 void setupClock();
 String todayString();
 void syncStudentsFromFirebase();
@@ -302,12 +307,16 @@ void onAntennaRead(int antenna) {
   if (!anyTag) Serial.println("⚠️ " + antennaName + " عند " + checkpointName() + ": حركة بدون بطاقة UHF في المدى — اضغط زر الطالب قبل ما يمر");
 }
 
-// مرور مكتمل: ينحفظ دائمًا، ثم نتحقق من مكان الطالب
+// مرور مكتمل: نحاول نسجّله، وبس لو انكتب فعلًا (HTTP 200 بعد المحاولات) نتحقق من مكان الطالب ونغيّر حالته.
+// لو ما انكتب، الحالة المحلية تبقى كما هي بالضبط — عشان ما تختلف عن /checkpoints اللي ما فيها هذا المرور أصلًا.
 void completePass(int index, const String& direction) {
   Student& student = students[index];
   bool gate = isSchoolGate();
   Serial.println(String(direction == "in" ? "➡️ داخل" : "⬅️ طالع") + " — " + student.name + " عند " + checkpointName());
-  postCheckpoint(index, direction);              // المرور الخام
+  if (!postCheckpoint(index, direction)) {        // فشلت كل محاولات الإرسال
+    Serial.println("❌ ما انرسل — الحالة ما تغيّرت، جرّبي المرور مرة ثانية");
+    return;
+  }
   Location next;
   if (!nextLocation(student.location, gate, direction == "in", next)) {
     Serial.println("❓ قراءة غير متوقعة لـ " + String(student.name) + " (مكانه: " + locationTitle(student.location) + ") — ما تغيّرت حالته");
@@ -425,8 +434,8 @@ void updateAlarm() {
 }
 
 // ===================== Firebase (REST عبر HTTPS) =====================
-// POST /checkpoints.json — نفس حقول CheckpointPass
-void postCheckpoint(int index, const String& direction) {
+// POST /checkpoints.json — نفس حقول CheckpointPass. يرجع true لو انكتب فعلًا (HTTP 200)
+bool postCheckpoint(int index, const String& direction) {
   String body = "{";
   body += "\"studentId\":\"" + String(students[index].id) + "\",";
   body += "\"checkpoint\":\"" + String(isSchoolGate() ? "schoolGate" : "busDoor") + "\",";
@@ -435,7 +444,7 @@ void postCheckpoint(int index, const String& direction) {
   body += "\"schoolId\":\"" + SCHOOL_ID + "\",";
   body += "\"timestamp\":{\".sv\":\"timestamp\"}";       // وقت خادم Firebase بالملي ثانية
   body += "}";
-  sendToFirebase("POST", "/checkpoints.json", body, "مرور " + String(students[index].name) + " " + direction);
+  return sendToFirebase("POST", "/checkpoints.json", body, "مرور " + String(students[index].name) + " " + direction);
 }
 
 // POST /events.json — نفس حقول TripEventRecord (checkpoint للقراءة غير المتوقعة فقط)
@@ -544,21 +553,30 @@ void updateSeatWeight(float kilograms) {
   sendToFirebase("PATCH", "/busState/" + BUS_ID + ".json", "{\"seatWeightKg\":" + String(kilograms, 1) + "}", "وزن المقاعد");
 }
 
-void sendToFirebase(const String& method, const String& path, const String& body, const String& description) {
+// يرسل الطلب، ويعيد المحاولة لحد HTTP_MAX_ATTEMPTS مرات لو فشل (مثل -1: فشل اتصال مؤقت).
+// يرجع true بس لو رد Firebase بـ 200 فعلًا — القيمة اللي تعتمد عليها completePass قبل ما تغيّر أي حالة محلية.
+bool sendToFirebase(const String& method, const String& path, const String& body, const String& description) {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("❌ ما فيه اتصال — ما انرسل: " + description);
-    return;
+    return false;
   }
-  WiFiClientSecure client;
-  client.setInsecure();                          // للمحاكاة: بدون التحقق من شهادة الخادم
-  HTTPClient http;
-  http.begin(client, FIREBASE_URL + path);
-  http.addHeader("Content-Type", "application/json");
-  int code = http.sendRequest(method.c_str(), body);
-  if (code == HTTP_OK) {
-    Serial.println("☁️ انرسل لـ Firebase: " + description);
-  } else {
-    Serial.println("❌ Firebase رد بـ " + String(code) + " (" + description + "): " + http.getString());
+  for (int attempt = 1; attempt <= HTTP_MAX_ATTEMPTS; attempt++) {
+    WiFiClientSecure secureClient;
+    secureClient.setInsecure();                  // للمحاكاة: بدون التحقق من شهادة الخادم
+    HTTPClient http;
+    http.begin(secureClient, FIREBASE_URL + path);
+    http.addHeader("Content-Type", "application/json");
+    int code = http.sendRequest(method.c_str(), body);
+    if (code == HTTP_OK) {
+      String attemptNote = attempt > 1 ? " (محاولة " + String(attempt) + ")" : "";
+      Serial.println("☁️ انرسل لـ Firebase" + attemptNote + ": " + description);
+      http.end();
+      return true;
+    }
+    Serial.println("❌ Firebase رد بـ " + String(code) + " (محاولة " + String(attempt) + "/" + String(HTTP_MAX_ATTEMPTS) + "، " + description + "): " + http.getString());
+    http.end();
+    secureClient.stop();                         // نقفل الاتصال قبل أي محاولة ثانية
+    if (attempt < HTTP_MAX_ATTEMPTS) delay(HTTP_RETRY_DELAY_MS);   // انتظار قصير قبل إعادة المحاولة
   }
-  http.end();
+  return false;                                  // فشلت كل المحاولات
 }
