@@ -45,6 +45,7 @@ final class EventSimulatorViewModel: ObservableObject {
     private let busStates: BusStateRepository          // وزن المقاعد
     private let eventFeed: TripEventFeed               // الأحداث (لتجاوز المهلة)
     private let dayReset: DemoDayResetting             // "بدء يوم جديد"
+    private let tripEnder: TripEnding                  // "إنهاء الرحلة" (نفس منطق السائق)
 
     convenience init(audience: SimulatorAudience) {
         self.init(audience: audience,
@@ -57,7 +58,8 @@ final class EventSimulatorViewModel: ObservableObject {
                   checkpointLog: FirebaseCheckpointService(),
                   busStates: FirebaseBusStateService(),
                   eventFeed: FirebaseEventService(),
-                  dayReset: DemoDayResetService())
+                  dayReset: DemoDayResetService(),
+                  tripEnder: TripEndService())
     }
 
     init(audience: SimulatorAudience,
@@ -70,7 +72,8 @@ final class EventSimulatorViewModel: ObservableObject {
          checkpointLog: CheckpointLog,
          busStates: BusStateRepository,
          eventFeed: TripEventFeed,
-         dayReset: DemoDayResetting) {
+         dayReset: DemoDayResetting,
+         tripEnder: TripEnding) {
         self.audience = audience
         self.eventPublisher = eventPublisher
         self.absenceRegistry = absenceRegistry
@@ -82,6 +85,7 @@ final class EventSimulatorViewModel: ObservableObject {
         self.busStates = busStates
         self.eventFeed = eventFeed
         self.dayReset = dayReset
+        self.tripEnder = tripEnder
     }
 
     // MARK: - نصوص الشاشة
@@ -230,20 +234,12 @@ final class EventSimulatorViewModel: ObservableObject {
     }
     private static let demoSeatWeightKg = 25.0         // وزن طفل تقريبًا
 
-    // "إنهاء الرحلة": أي طالب onBus، أو وزن بدون طالب معروف → childLeftOnBus للسائق
+    // "إنهاء الرحلة": نفس TripEndService اللي يستخدمه زر السائق
     func endTrip() {
-        guard let target = selectedTarget else { return }
-        let busId = target.profile.busId
+        guard let busId = selectedTarget?.profile.busId else { return }
         perform(success: nil) {
-            let busStudentIds = Set(try await self.studentDirectory.students(onBus: busId).keys)
-            let weight = try await self.busStates.state(ofBus: busId)?.seatWeightKg ?? 0
-            let toReport = TripEndInspector().studentsToReport(busStudentIds: busStudentIds,
-                                                               passes: try await self.checkpointLog.fetchRecentPasses(),
-                                                               seatWeightKg: weight)
-            for studentId in toReport {
-                try await self.eventPublisher.publish(.childLeftOnBus, studentId: studentId, busId: busId, stopId: "")
-            }
-            self.statusMessage = toReport.isEmpty ? "الحافلة فاضية — ما فيه طفل منسي" : "طفل منسي: انرسل للسائق (\(toReport.count))"
+            let reported = try await self.tripEnder.endTrip(busId: busId)
+            self.statusMessage = reported.isEmpty ? "الحافلة فاضية — ما فيه طفل منسي" : "طفل منسي: انرسل للسائق (\(reported.count))"
         }
     }
 

@@ -27,6 +27,9 @@ final class DriverSessionViewModel: ObservableObject {
     @Published var activeUrgentAlert: DriverAlert?                     // يفتح شاشة التنبيه الحمراء
     @Published var verificationMessage: String?                        // لو ضغط "تحققت" والحساس للحين يقيس وزن
     @Published var isVerifying = false                                 // نعطّل الزر وقت التحقق
+    @Published var isConfirmingEndTrip = false                         // تأكيد قبل إنهاء الرحلة
+    @Published var isEndingTrip = false                                // نعطّل الزر وقت الفحص
+    @Published var endTripMessage: String?                             // نتيجة الفحص (الحافلة فاضية / طفل منسي)
 
     let driverId: String                                               // مفتاح السائق في /data/drivers (من شاشة الدخول)
 
@@ -42,6 +45,7 @@ final class DriverSessionViewModel: ObservableObject {
     let busStates: BusStateRepository                  // /busState (وزن المقاعد الحي)
     let eventPublisher: TripEventPublishing            // "تحققت من الحافلة"
     let alertWriter: DerivedAlertWriting               // التصعيد لو حان وقته
+    let tripEnder: TripEnding                          // "إنهاء الرحلة" (نفس منطق Wokwi والمحاكاة)
     let errorLogger: ErrorLogging                      // الأخطاء الدورية للـ console
 
     convenience init(driverId: String) {
@@ -58,6 +62,7 @@ final class DriverSessionViewModel: ObservableObject {
                   busStates: FirebaseBusStateService(),
                   eventPublisher: FirebaseEventService(),
                   alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
+                  tripEnder: TripEndService(),
                   errorLogger: ConsoleErrorLogger())
     }
 
@@ -74,6 +79,7 @@ final class DriverSessionViewModel: ObservableObject {
          busStates: BusStateRepository,
          eventPublisher: TripEventPublishing,
          alertWriter: DerivedAlertWriting,
+         tripEnder: TripEnding,
          errorLogger: ErrorLogging) {
         self.driverId = driverId
         self.driverDirectory = driverDirectory
@@ -88,6 +94,7 @@ final class DriverSessionViewModel: ObservableObject {
         self.busStates = busStates
         self.eventPublisher = eventPublisher
         self.alertWriter = alertWriter
+        self.tripEnder = tripEnder
         self.errorLogger = errorLogger
     }
 

@@ -71,6 +71,26 @@ extension DriverSessionViewModel {
         activeUrgentAlert = makeBusAlert(from: pending)
     }
 
+    // MARK: - "إنهاء الرحلة"
+
+    func requestEndTrip() { isConfirmingEndTrip = true }   // التأكيد أول
+
+    // يفحص الحافلة: طالب onBus أو وزن → childLeftOnBus، ثم دورة فورية عشان الشاشة الحمراء تطلع مباشرة
+    func endTrip() {
+        guard let busId else { return }
+        Task {
+            isEndingTrip = true
+            defer { isEndingTrip = false }
+            do {
+                let reported = try await tripEnder.endTrip(busId: busId)
+                endTripMessage = reported.isEmpty ? "الحافلة فاضية — ما فيه أحد منسي" : nil   // لو فيه منسي الشاشة الحمراء تكفي
+                await refresh()
+            } catch {
+                endTripMessage = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: - "تحققت من الحافلة"
 
     // لو حساس المقاعد للحين يقيس وزن → ما نقفل التنبيه

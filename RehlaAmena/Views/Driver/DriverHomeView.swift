@@ -20,6 +20,7 @@ struct DriverHomeView: View {
                                 studentCount: session.studentCount,
                                 substituteBadge: session.substituteBadgeText)
                     attendanceSummary
+                    endTripSection                                   // زر إنهاء الرحلة (نفس فحص Wokwi)
                     RecentDriverAlertsSection(alerts: session.recentAlerts)
                 }
             }
@@ -27,6 +28,23 @@ struct DriverHomeView: View {
         }
         .background(Color.appBackground)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    // إنهاء الرحلة: يفحص المقاعد والطلاب الراكبين قبل ما ينزل السائق
+    private var endTripSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PrimaryButton(title: session.isEndingTrip ? "جاري فحص الحافلة…" : "إنهاء الرحلة", action: session.requestEndTrip)
+                .disabled(session.isEndingTrip)
+            if let message = session.endTripMessage {
+                InfoNoticeCard(message: message)                    // مثل "الحافلة فاضية"
+            }
+        }
+        .alert("إنهاء الرحلة؟", isPresented: $session.isConfirmingEndTrip) {
+            Button("إنهاء وفحص الحافلة", role: .destructive, action: session.endTrip)
+            Button("إلغاء", role: .cancel) {}
+        } message: {
+            Text("نفحص وزن المقاعد والطلاب اللي للحين داخل الحافلة. لو فيه أحد تطلع شاشة التحقق.")
+        }
     }
 
     // ملخص حضور اليوم (نفس شريط الملخص في السجل)

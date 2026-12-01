@@ -32,6 +32,11 @@ final class DriverEventFilteringTests: XCTestCase {
                                busStates: FirebaseBusStateService(client: client),
                                eventPublisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore())),
+                               tripEnder: TripEndService(studentDirectory: FirebaseStudentService(client: client),
+                                                         checkpointLog: FirebaseCheckpointService(client: client),
+                                                         busStates: FirebaseBusStateService(client: client),
+                                                         publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                                                         inspector: TripEndInspector()),
                                errorLogger: logger)
     }
 
@@ -129,6 +134,43 @@ final class DriverEventFilteringTests: XCTestCase {
         let resolve = client.sentRequests.first { $0.path == "/events/e1.json" && $0.method == .patch }
         XCTAssertNotNil(resolve?.body["resolvedAt"], "resolvedAt = ما فيه تصعيد")
         XCTAssertEqual(session.urgentAlertsCount, 0)
+    }
+
+    // MARK: - "إنهاء الرحلة" من تطبيق السائق
+
+    func testEndTripWithStudentOnBusWritesChildLeftOnBusForThatStudent() async throws {
+        setBuses()
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_02", "busDoor", "in", timestamp: Fixture.nowMilliseconds)   // دانة للحين راكبة
+        ])
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        session.endTrip()
+        try await waitUntil { !session.isEndingTrip && client.sentRequests.contains { $0.path == "/events.json" } }
+        let event = client.sentRequests.first { $0.path == "/events.json" }
+        XCTAssertEqual(event?.body["type"] as? String, "childLeftOnBus")
+        XCTAssertEqual(event?.body["studentId"] as? String, "student_02")
+        XCTAssertNil(session.endTripMessage, "فيه منسي → الشاشة الحمراء بدل الرسالة")
+    }
+
+    func testEndTripWithWeightOnlyReportsUnknownStudent() async throws {
+        setBuses()
+        client.responses["/busState/bus_1.json"] = #"{"seatWeightKg": 18}"#
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        session.endTrip()
+        try await waitUntil { !session.isEndingTrip && client.sentRequests.contains { $0.path == "/events.json" } }
+        XCTAssertEqual(client.sentRequests.first { $0.path == "/events.json" }?.body["studentId"] as? String, "unknown")
+    }
+
+    func testEndTripOnEmptyBusWritesNothing() async throws {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        session.endTrip()
+        try await waitUntil { session.endTripMessage != nil }
+        XCTAssertEqual(session.endTripMessage, "الحافلة فاضية — ما فيه أحد منسي")
+        XCTAssertFalse(client.sentRequests.contains { $0.path == "/events.json" })
     }
 
     // ينتظر لين يتحقق الشرط (التحقق يشتغل في Task)
