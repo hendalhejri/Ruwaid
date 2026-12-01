@@ -70,12 +70,4 @@ extension StudentLocation {
         case .onBusReturn: ("في الباص · عودة", .safe)                        // راكب للبيت
         }
     }
-
-    // الرحلة اللي ينتمي لها المكان (للـ Serial والعرض)
-    var tripTitle: String {
-        switch self {
-        case .home, .onBus, .offBus: "رحلة الذهاب"
-        case .atSchool, .offSchool, .onBusReturn: "رحلة العودة"
-        }
-    }
 }

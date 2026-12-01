@@ -367,7 +367,7 @@ bool nextLocation(Location from, bool atSchoolGate, bool goingIn, Location& to) 
   return false;                                  // أي شي ثاني = anomaly
 }
 
-// الرحلة اللي ينتمي لها المكان (نفس StudentLocation.tripTitle في التطبيق)
+// الرحلة اللي ينتمي لها المكان للطباعة: الذهاب لين يدخل المدرسة، والعودة من المدرسة لين يوصل البيت
 String tripTitle(Location location) {
   return (location == AT_SCHOOL || location == OFF_SCHOOL || location == ON_BUS_RETURN) ? "رحلة العودة" : "رحلة الذهاب";
 }
