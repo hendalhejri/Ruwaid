@@ -60,11 +60,11 @@ Student students[STUDENT_COUNT] = {
 };
 
 // ===================== الأطراف (مطابقة لـ diagram.json) =====================
-const int PIN_ANTENNA_OUTER = 34;            // الهوائي الخارجي (PIR يسار)
-const int PIN_ANTENNA_INNER = 35;            // الهوائي الداخلي (PIR يمين)
+const int PIN_ANTENNA_OUTER = 34;            // الهوائي الخارجي (antennaOuter في diagram.json — PIR يسار)
+const int PIN_ANTENNA_INNER = 35;            // الهوائي الداخلي (antennaInner — PIR يمين)
 const int PIN_STUDENT_BUTTONS[STUDENT_COUNT] = { 25, 26, 27 };   // "بطاقة الطالب دخلت مدى القارئ"
 const int PIN_END_TRIP = 14;                 // زر السائق: إنهاء الرحلة
-const int PIN_CHECKPOINT = 13;               // المفتاح: يسار = باب الباص، يمين = بوابة المدرسة
+const int PIN_CHECKPOINT = 13;               // swCheckpoint: يسار = باب الباص، يمين = بوابة المدرسة
 const int PIN_SCALE_DT = 16;                 // HX711 DT
 const int PIN_SCALE_SCK = 4;                 // HX711 SCK
 const int PIN_ALARM_LED = 23;                // LED أحمر
@@ -261,12 +261,13 @@ void readAntennas() {
 
 // الهوائي قرأ كل البطاقات اللي في المدى — كل طالب ينحسب لحاله
 void onAntennaRead(int antenna) {
-  Serial.println(antenna == ANTENNA_OUTER ? "📶 الهوائي الخارجي قرأ" : "📶 الهوائي الداخلي قرأ");
+  String antennaName = antenna == ANTENNA_OUTER ? "الهوائي الخارجي" : "الهوائي الداخلي";   // للطباعة
   bool anyTag = false;
   for (int i = 0; i < STUDENT_COUNT; i++) {
     Student& student = students[i];
     if (!student.tagInRange) continue;
     anyTag = true;
+    Serial.println("📶 " + antennaName + " عند " + checkpointName() + " قرأ بطاقة " + student.name);   // النقطة + الهوائي + الطالب
     bool completes = student.pendingAntenna != -1 && student.pendingAntenna != antenna
                      && millis() - student.pendingAt <= DIRECTION_WINDOW_MS;
     if (completes) {
@@ -279,7 +280,7 @@ void onAntennaRead(int antenna) {
       student.pendingAt = millis();
     }
   }
-  if (!anyTag) Serial.println("⚠️ حركة بدون بطاقة UHF في المدى — اضغط زر الطالب قبل ما يمر");
+  if (!anyTag) Serial.println("⚠️ " + antennaName + " عند " + checkpointName() + ": حركة بدون بطاقة UHF في المدى — اضغط زر الطالب قبل ما يمر");
 }
 
 // مرور مكتمل: ينحفظ دائمًا، ثم نتحقق من مكان الطالب
