@@ -25,8 +25,11 @@ struct DerivedAlertWriter: DerivedAlertWriting {
         let due = policy.missedCheckpointAlerts(timelines: timelines, studentBus: studentBus, now: now,
                                                 existingEventIds: Set(events.map(\.id)))
             + policy.escalations(events: events, now: now)
-        for alert in due {
+        for alert in due + policy.lateResolutions(timelines: timelines, events: events) {
             _ = try await publisher.createDerived(alert)   // false = جهاز ثاني كتبه — عادي
+            if let resolved = alert.resolvesEventId {
+                try await publisher.resolve(eventId: resolved)   // التنبيه القديم: تم الحل
+            }
         }
     }
 }

@@ -86,4 +86,11 @@ final class ParentNotificationFilteringTests: XCTestCase {
         await publishEvents(event)                      // نفس الحدث في الفحص الجاي
         XCTAssertEqual(notifier.sent.count, 1)
     }
+
+    func testLateArrivalIsNotifiedToParent() async {
+        await publishEvents(["m1_resolved": Fixture.eventJSON(type: "lateSchoolEntry", studentId: "student_01", busId: "bus_1",
+                                                              timestamp: Fixture.nowMilliseconds, causeEventId: "m1", lateMinutes: 3)])
+        XCTAssertEqual(notifier.sent.map(\.body), ["✅ وصل سلمان العبدالله المدرسة (متأخر ٣ دقائق)"])
+        XCTAssertEqual(notifier.sent.first?.isUrgent, false, "خبر مطمئن")
+    }
 }

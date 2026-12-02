@@ -53,4 +53,28 @@ final class CheckpointServicesTests: XCTestCase {
         XCTAssertEqual(escalations.first?.body["type"] as? String, "childLeftOnBusEscalated")
         XCTAssertEqual(escalations.first?.body["causeEventId"] as? String, "e1")
     }
+
+    func testLateEntryWritesArrivalOnceAndResolvesMissedAlert() async throws {
+        let writer = DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()))
+        let start = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000 + 60_000
+        func pass(_ id: String, _ checkpoint: CheckpointKind, _ direction: PassDirection, minute: Double) -> IdentifiedCheckpointPass {
+            IdentifiedCheckpointPass(id: id, record: CheckpointPass(studentId: "student_01", checkpoint: checkpoint, direction: direction,
+                                                                    busId: "bus_1", schoolId: "school_1", timestamp: start + minute * 60_000))
+        }
+        let passes = [pass("p1", .busDoor, .in, minute: 0), pass("p2", .busDoor, .out, minute: 1), pass("p3", .schoolGate, .in, minute: 6)]
+        let missed = IdentifiedTripEvent(id: "missedSchoolEntry_p2",
+                                         record: TripEventRecord(type: .missedSchoolEntry, studentId: "student_01", busId: "bus_1", stopId: nil,
+                                                                 timestamp: start + 120_000, causeEventId: "p2"))
+        for _ in 0..<2 {                                                          // جهازين لاحظوا نفس الشي
+            try await writer.writeDueAlerts(passes: passes, events: [missed], studentIds: ["student_01"], studentBus: [:], now: Date())
+        }
+        let arrivals = client.sentRequests.filter { $0.path == "/events/missedSchoolEntry_p2_resolved.json" }
+        XCTAssertEqual(arrivals.count, 1, "تنبيه الوصول ينكتب مرة وحدة")
+        XCTAssertEqual(arrivals.first?.body["type"] as? String, "lateSchoolEntry")
+        XCTAssertEqual(arrivals.first?.body["lateMinutes"] as? Int, 5)
+        XCTAssertEqual(arrivals.first?.body["causeEventId"] as? String, "missedSchoolEntry_p2")
+        let resolve = client.sentRequests.first { $0.path == "/events/missedSchoolEntry_p2.json" && $0.method == .patch }
+        XCTAssertNotNil(resolve?.body["resolvedAt"], "التنبيه القديم: تم الحل")
+        XCTAssertFalse(client.sentRequests.contains { $0.path.hasPrefix("/events/missedSchoolEntry_p3") }, "دخل المدرسة = ما فيه تنبيه مهلة جديد")
+    }
 }

@@ -171,4 +171,59 @@ final class CheckpointLogicTests: XCTestCase {
         XCTAssertEqual(CheckpointAlertPolicy.audience(for: record(.anomaly)), [.driver, .school])
         XCTAssertEqual(CheckpointAlertPolicy.audience(for: record(.missedSchoolEntry)), [.parent, .school])
     }
+
+    // MARK: - وصل متأخر (يحل تنبيه المهلة)
+
+    private func missed(_ type: TripEventType, causePass: String, resolved: Bool = false) -> IdentifiedTripEvent {
+        IdentifiedTripEvent(id: "\(type.rawValue)_\(causePass)",
+                            record: TripEventRecord(type: type, studentId: "s1", busId: "bus_1", stopId: nil, timestamp: Fixture.nowMilliseconds,
+                                                    causeEventId: causePass, resolvedAt: resolved ? Fixture.nowMilliseconds : nil))
+    }
+
+    private func todayTimeline(_ passes: [IdentifiedCheckpointPass]) -> [String: LocationTimeline] {
+        ["s1": StudentLocationResolver().timeline(of: "s1", passes: passes, day: DayFormatter.today)]
+    }
+
+    func testSchoolEntryAfterMissedAlertResolvesIt() {
+        let gotOff = [pass("p1", .busDoor, .in, minute: 0), pass("p2", .busDoor, .out, minute: 1)]
+        let alert = missed(.missedSchoolEntry, causePass: "p2")
+        XCTAssertTrue(policy.lateResolutions(timelines: todayTimeline(gotOff), events: [alert]).isEmpty, "ما دخل للحين = التنبيه باقي")
+
+        let entered = gotOff + [pass("p3", .schoolGate, .in, minute: 4)]
+        XCTAssertEqual(policy.lateResolutions(timelines: todayTimeline(entered), events: [alert]),
+                       [DueAlert(eventId: "missedSchoolEntry_p2_resolved", type: .lateSchoolEntry, studentId: "s1", busId: "bus_1",
+                                 causeEventId: "missedSchoolEntry_p2", lateMinutes: 3)], "دخل بعد ٣ دقائق من النزول")
+        XCTAssertEqual(CheckpointAlertPolicy.resolvedEventIds(in: [alert]), [], "قبل الحل")
+    }
+
+    func testAlreadyResolvedAlertIsNotResolvedAgain() {
+        let passes = [pass("p1", .busDoor, .in, minute: 0), pass("p2", .busDoor, .out, minute: 1), pass("p3", .schoolGate, .in, minute: 4)]
+        XCTAssertTrue(policy.lateResolutions(timelines: todayTimeline(passes), events: [missed(.missedSchoolEntry, causePass: "p2", resolved: true)]).isEmpty)
+    }
+
+    func testBoardingAfterMissedBoardingResolvesIt() {
+        let passes = [pass("p1", .busDoor, .in, minute: 0), pass("p2", .busDoor, .out, minute: 1), pass("p3", .schoolGate, .in, minute: 2),
+                      pass("p4", .schoolGate, .out, minute: 300), pass("p5", .busDoor, .in, minute: 312)]
+        let due = policy.lateResolutions(timelines: todayTimeline(passes), events: [missed(.missedBusBoarding, causePass: "p4")])
+        XCTAssertEqual(due.map(\.type), [.lateBusBoarding])
+        XCTAssertEqual(due.first?.lateMinutes, 12)
+        XCTAssertEqual(due.first?.resolvesEventId, "missedBusBoarding_p4", "يحل التنبيه القديم")
+    }
+
+    func testResolvedIdsComeFromResolvedAtOrLateArrivalEvent() {
+        let late = IdentifiedTripEvent(id: "m2_resolved", record: TripEventRecord(type: .lateSchoolEntry, studentId: "s1", busId: nil, stopId: nil,
+                                                                                  timestamp: 0, causeEventId: "m2", lateMinutes: 3))
+        let resolved = missed(.missedSchoolEntry, causePass: "p9", resolved: true)
+        XCTAssertEqual(CheckpointAlertPolicy.resolvedEventIds(in: [late, resolved]), ["m2", "missedSchoolEntry_p9"])
+    }
+
+    func testLateArrivalMessagesAreGenderedWithMinutes() {
+        XCTAssertEqual(TripEventType.lateSchoolEntry.notificationMessage(childName: "سلمان", lateMinutes: 3), "✅ وصل سلمان المدرسة (متأخر ٣ دقائق)")
+        XCTAssertEqual(TripEventType.lateBusBoarding.notificationMessage(childName: "دانة", isFemale: true, lateMinutes: 1),
+                       "✅ ركبت دانة باص العودة (متأخرة دقيقة)")
+        XCTAssertEqual(TripEventType.minutesText(2), "دقيقتين")
+        XCTAssertEqual(TripEventType.minutesText(15), "١٥ دقيقة")
+        XCTAssertEqual(CheckpointAlertPolicy.audience(for: TripEventRecord(type: .lateSchoolEntry, studentId: "s1", busId: nil, stopId: nil, timestamp: 0)),
+                       [.parent, .school], "نفس اللي وصلهم تنبيه المهلة")
+    }
 }

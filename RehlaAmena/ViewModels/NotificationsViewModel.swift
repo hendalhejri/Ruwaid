@@ -110,7 +110,8 @@ final class NotificationsViewModel: ObservableObject {
     private func makeNotification(for event: IdentifiedTripEvent, child: StudentProfile) -> AppNotification {
         AppNotification(id: event.id,                                              // مفتاح الحدث = ما يتكرر
                         title: Config.Notifications.title,                         // "رحلة آمنة"
-                        body: event.record.type.notificationMessage(childName: child.name, isFemale: child.isFemale),
+                        body: event.record.type.notificationMessage(childName: child.name, isFemale: child.isFemale,
+                                                                    lateMinutes: event.record.lateMinutes),   // "(متأخر ٣ دقائق)"
                         isUrgent: event.record.type.isUrgent)
     }
 

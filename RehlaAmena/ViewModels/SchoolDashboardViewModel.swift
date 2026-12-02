@@ -110,12 +110,16 @@ final class SchoolDashboardViewModel: ObservableObject {
 
     // MARK: - التنبيهات
 
-    // اليوم فقط، الأحدث أول: التصعيد، نزل وما دخل، طلع وما ركب، القراءات غير المتوقعة
+    // اليوم فقط، الأحدث أول: التصعيد، نزل وما دخل، طلع وما ركب، القراءات غير المتوقعة، والوصول المتأخر ✅
+    // تنبيه المهلة اللي انحل (الطالب وصل بعده) ما يظهر — مكانه تنبيه الوصول المتأخر
     var alerts: [AttentionAlert] {
-        events.filter { DayFormatter.string(from: Date(millisecondsSince1970: $0.record.timestamp)) == DayFormatter.today }
+        let resolved = CheckpointAlertPolicy.resolvedEventIds(in: events)
+        return events.filter { DayFormatter.string(from: Date(millisecondsSince1970: $0.record.timestamp)) == DayFormatter.today }
+            .filter { !resolved.contains($0.id) }
             .reversed()
             .map { UrgentAlertFactory.schoolAlert(for: $0.record.type, student: students[$0.record.studentId],
-                                                  busLabel: busLabel($0.record.busId ?? students[$0.record.studentId]?.busId ?? "")) }
+                                                  busLabel: busLabel($0.record.busId ?? students[$0.record.studentId]?.busId ?? ""),
+                                                  lateMinutes: $0.record.lateMinutes) }
     }
 
     // MARK: - الحافلات

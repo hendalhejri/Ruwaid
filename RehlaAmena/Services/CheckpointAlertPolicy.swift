@@ -13,7 +13,24 @@ struct DueAlert: Equatable {
     let type: TripEventType                            // النوع
     let studentId: String                              // الطالب (أو "unknown")
     let busId: String?                                 // الحافلة
-    let causeEventId: String?                          // الحدث الأصلي (للتصعيد)
+    let causeEventId: String?                          // الحدث الأصلي (المرور للمهل، أو التنبيه اللي ينحل)
+    var lateMinutes: Int? = nil                        // للوصول المتأخر بس
+
+    // الوصول المتأخر يحل تنبيه المهلة القديم (causeEventId)
+    var resolvesEventId: String? { type.isLateResolution ? causeEventId : nil }
+}
+
+extension TripEventType {
+    // تنبيه المهلة اللي ينحل بمرور معيّن → (نوع تنبيه الحل، المكان اللي يحله)
+    var lateResolution: (type: TripEventType, arrivedAt: StudentLocation)? {
+        switch self {
+        case .missedSchoolEntry: (.lateSchoolEntry, .atSchool)          // دخل المدرسة بعدها
+        case .missedBusBoarding: (.lateBusBoarding, .onBusReturn)       // ركب باص العودة بعدها
+        default: nil
+        }
+    }
+
+    var isLateResolution: Bool { self == .lateSchoolEntry || self == .lateBusBoarding }
 }
 
 // قواعد المهل والتصعيد — منطق بحت يحسبه أي تطبيق شغّال (ما عندنا خادم)
@@ -41,6 +58,7 @@ struct CheckpointAlertPolicy {
             record.studentId == unknownStudentId ? [.school] : [.school, .parent]  // وزن بدون طالب معروف = المدرسة فقط
         case .anomaly: [.driver, .school]
         case .missedSchoolEntry, .missedBusBoarding: [.parent, .school]
+        case .lateSchoolEntry, .lateBusBoarding: [.parent, .school]             // نفس اللي وصلهم التنبيه الأول
         case .busApproaching: [.parent]
         }
     }
@@ -63,6 +81,39 @@ struct CheckpointAlertPolicy {
             return DueAlert(eventId: eventId, type: type, studentId: studentId, busId: studentBus[studentId], causeEventId: last.passId)
         }
         .sorted { $0.eventId < $1.eventId }
+    }
+
+    // MARK: - وصل متأخر (يحل تنبيه المهلة)
+
+    // تنبيه مهلة ما انحل، والمرور اللي بعد سببه مباشرة هو الدخول/الركوب المتوقع → تنبيه ✅ ويحل القديم
+    // مفتاحه ثابت ({missedId}_resolved) فلو حسبه أكثر من جهاز ينكتب مرة وحدة
+    func lateResolutions(timelines: [String: LocationTimeline], events: [IdentifiedTripEvent]) -> [DueAlert] {
+        events.compactMap { event -> DueAlert? in
+            guard event.record.resolvedAt == nil,                                    // ما انحل للحين
+                  let resolution = event.record.type.lateResolution,                 // نوعه ينحل بمرور
+                  let causePassId = event.record.causeEventId,                       // المرور اللي سبّبه
+                  let transitions = timelines[event.record.studentId]?.transitions,
+                  let index = transitions.firstIndex(where: { $0.passId == causePassId }),
+                  index + 1 < transitions.count else { return nil }
+            let cause = transitions[index]                                           // نزل / طلع
+            let arrival = transitions[index + 1]                                     // الانتقال اللي بعده
+            guard arrival.to == resolution.arrivedAt else { return nil }             // لازم يكون الدخول/الركوب
+            return DueAlert(eventId: "\(event.id)_resolved", type: resolution.type,
+                            studentId: event.record.studentId, busId: event.record.busId, causeEventId: event.id,
+                            lateMinutes: Self.minutes(from: cause.timestamp, to: arrival.timestamp))
+        }
+        .sorted { $0.eventId < $1.eventId }
+    }
+
+    // التأخير = من النزول/الخروج لين الدخول/الركوب، بالدقائق (أقل شي دقيقة)
+    static func minutes(from start: Double, to end: Double) -> Int {
+        max(1, Int(((end - start) / Config.Units.millisecondsPerSecond / 60).rounded()))
+    }
+
+    // التنبيهات المحلولة: عليها resolvedAt، أو فيه تنبيه وصول متأخر يشير لها (لو resolvedAt ما وصل للحين)
+    static func resolvedEventIds(in events: [IdentifiedTripEvent]) -> Set<String> {
+        Set(events.filter { $0.record.resolvedAt != nil }.map(\.id))
+            .union(events.filter { $0.record.type.isLateResolution }.compactMap(\.record.causeEventId))
     }
 
     // MARK: - التصعيد

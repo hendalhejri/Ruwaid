@@ -4,10 +4,10 @@ import Foundation                                      // components(separatedBy
 enum UrgentAlertFactory {
 
     // ولي الأمر: باسم طفله الأول وبتصريف جنسه
-    static func parentAlert(for type: TripEventType, child: StudentProfile) -> AttentionAlert {
+    static func parentAlert(for type: TripEventType, child: StudentProfile, lateMinutes: Int? = nil) -> AttentionAlert {
         let firstName = child.name.components(separatedBy: " ").first ?? child.name
         return AttentionAlert(icon: type.simulatorIcon,
-                              title: type.notificationMessage(childName: firstName, isFemale: child.isFemale),
+                              title: type.notificationMessage(childName: firstName, isFemale: child.isFemale, lateMinutes: lateMinutes),
                               detail: detail(for: type),
                               actionTitle: "اتصل بقائد المركبة",
                               action: .callLeader,
@@ -15,14 +15,14 @@ enum UrgentAlertFactory {
     }
 
     // المدرسة: الاسم الكامل والحافلة
-    static func schoolAlert(for type: TripEventType, student: StudentProfile?, busLabel: String) -> AttentionAlert {
+    static func schoolAlert(for type: TripEventType, student: StudentProfile?, busLabel: String, lateMinutes: Int? = nil) -> AttentionAlert {
         let name = student?.name ?? "طالب غير معروف (حساس الوزن)"     // التصعيد بسبب وزن بدون طالب معروف
         return AttentionAlert(icon: type.simulatorIcon,
-                              title: type.notificationMessage(childName: name, isFemale: student?.isFemale ?? false),
+                              title: type.notificationMessage(childName: name, isFemale: student?.isFemale ?? false, lateMinutes: lateMinutes),
                               detail: "حافلة \(busLabel) · \(detail(for: type))",
                               actionTitle: "اتصل بقائد المركبة",
                               action: .callLeader,
-                              kind: type.isUrgent ? .important : .warning)
+                              kind: type.isLateResolution ? .safe : type.isUrgent ? .important : .warning)   // الوصول المتأخر أخضر
     }
 
     private static func detail(for type: TripEventType) -> String {
@@ -33,6 +33,8 @@ enum UrgentAlertFactory {
         case .anomaly: "مرور لا يناسب حالة الطالب — لم تتغير حالته"
         case .childLeftOnBus: "رُصد بعد نهاية الرحلة"
         case .busApproaching: "الحافلة قريبة"
+        case .lateSchoolEntry: "✅ تم حل تنبيه «لم يدخل المدرسة»"
+        case .lateBusBoarding: "✅ تم حل تنبيه «لم يركب الباص»"
         }
     }
 }

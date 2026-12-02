@@ -9,6 +9,8 @@ enum TripEventType: String, Codable, CaseIterable {
     case anomaly                                       // قراءة غير متوقعة عند نقطة تفتيش → للسائق والمدرسة
     case missedSchoolEntry                             // نزل من الباص ولم يدخل المدرسة خلال المهلة
     case missedBusBoarding                             // طلع من المدرسة ولم يركب الباص خلال المهلة
+    case lateSchoolEntry                               // ✅ دخل المدرسة بعد تنبيه missedSchoolEntry (يحله)
+    case lateBusBoarding                               // ✅ ركب الباص بعد تنبيه missedBusBoarding (يحله)
 }
 
 // حدث واحد من /events/{eventId}
@@ -20,7 +22,8 @@ struct TripEventRecord: Decodable {
     let timestamp: Double                              // وقت الحدث بالملي ثانية منذ ١٩٧٠
     var checkpoint: CheckpointKind? = nil              // النقطة (للقراءة غير المتوقعة)
     var causeEventId: String? = nil                    // الحدث الأصلي (للتصعيد)
-    var resolvedAt: Double? = nil                      // متى ضغط السائق "تحققت من الحافلة"
+    var resolvedAt: Double? = nil                      // متى انحل: السائق تحقق، أو الطالب وصل بعد تنبيه المهلة
+    var lateMinutes: Int? = nil                        // كم دقيقة تأخر (لتنبيهات الوصول المتأخر)
 }
 
 // الحدث مع مفتاحه في Firebase (نستخدمه كمعرّف للتنبيه)

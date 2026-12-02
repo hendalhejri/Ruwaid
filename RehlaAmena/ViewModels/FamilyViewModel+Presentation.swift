@@ -108,8 +108,11 @@ extension FamilyViewModel {
             StudentLocationResolver().timeline(of: child.id, passes: passes, day: day).transitions
                 .map { (timestamp: $0.timestamp, row: makePassRow($0, child: child.profile)) }
         }
+        let resolved = CheckpointAlertPolicy.resolvedEventIds(in: events)   // التنبيهات اللي انحلت
         let alertRows = events.filter { isOn(day, $0.record.timestamp) }
-            .compactMap { event in childProfile(event.record.studentId).map { (timestamp: event.record.timestamp, row: makeAlertRow(event, child: $0)) } }
+            .compactMap { event in childProfile(event.record.studentId).map {
+                (timestamp: event.record.timestamp, row: makeAlertRow(event, child: $0, isResolved: resolved.contains(event.id)))
+            } }
         return (passRows + alertRows).sorted { $0.timestamp > $1.timestamp }.map(\.row)   // الأحدث أول
     }
 
@@ -121,12 +124,15 @@ extension FamilyViewModel {
                   kind: transition.to == .offBus || transition.to == .offSchool ? .info : .safe)
     }
 
-    private func makeAlertRow(_ event: IdentifiedTripEvent, child: StudentProfile) -> TripEvent {
-        TripEvent(icon: event.record.type.simulatorIcon,
-                  title: event.record.type.notificationMessage(childName: Self.firstName(child.name), isFemale: child.isFemale),
-                  detail: "أبلغنا المدرسة",
-                  time: Date(millisecondsSince1970: event.record.timestamp).arabicShortTime,
-                  kind: event.record.type.isUrgent ? .important : .info)
+    // isResolved: تنبيه مهلة وصل بعده الطالب → "✅ تم الحل" وما يبقى أحمر
+    private func makeAlertRow(_ event: IdentifiedTripEvent, child: StudentProfile, isResolved: Bool) -> TripEvent {
+        let type = event.record.type
+        return TripEvent(icon: type.simulatorIcon,
+                         title: type.notificationMessage(childName: Self.firstName(child.name), isFemale: child.isFemale,
+                                                         lateMinutes: event.record.lateMinutes),
+                         detail: isResolved ? "✅ تم الحل" : "أبلغنا المدرسة",
+                         time: Date(millisecondsSince1970: event.record.timestamp).arabicShortTime,
+                         kind: type.isLateResolution ? .safe : (type.isUrgent && !isResolved) ? .important : .info)
     }
 
     private func isOn(_ day: String, _ milliseconds: Double) -> Bool {
@@ -143,9 +149,10 @@ extension FamilyViewModel {
 
     // MARK: - يحتاج انتباهك
 
-    // تنبيهات اليوم العاجلة لأطفالي (نزل وما دخل، طلع وما ركب، التصعيد) — الأحدث أول
+    // تنبيهات اليوم العاجلة لأطفالي (نزل وما دخل، طلع وما ركب، التصعيد) اللي ما انحلت — الأحدث أول
     var attentionAlerts: [AttentionAlert] {
-        events.filter { isOn(DayFormatter.today, $0.record.timestamp) && $0.record.type.isUrgent }
+        let resolved = CheckpointAlertPolicy.resolvedEventIds(in: events)   // وصل بعدها = تختفي
+        return events.filter { isOn(DayFormatter.today, $0.record.timestamp) && $0.record.type.isUrgent && !resolved.contains($0.id) }
             .reversed()
             .compactMap { event in childProfile(event.record.studentId).map { UrgentAlertFactory.parentAlert(for: event.record.type, child: $0) } }
     }

@@ -171,7 +171,8 @@ enum CheckpointField {
 enum ExtraEventField {
     static let checkpoint = "checkpoint"                   // النقطة (للقراءة غير المتوقعة)
     static let causeEventId = "causeEventId"               // الحدث الأصلي (للتصعيد والمهل)
-    static let resolvedAt = "resolvedAt"                   // متى تحقق السائق
+    static let resolvedAt = "resolvedAt"                   // متى انحل التنبيه (السائق تحقق، أو الطالب وصل متأخر)
+    static let lateMinutes = "lateMinutes"                 // دقائق التأخير في تنبيه الوصول المتأخر
 }
 
 // حالة الطالب في /data/students/{id}

@@ -18,7 +18,7 @@ protocol TripEventPublishing {
     func publish(_ type: TripEventType, studentId: String, busId: String, stopId: String) async throws
     func publishAnomaly(studentId: String, busId: String, checkpoint: CheckpointKind) async throws   // قراءة غير متوقعة
     func createDerived(_ alert: DueAlert) async throws -> Bool          // تنبيه مهلة/تصعيد بمفتاح ثابت (مرة وحدة)
-    func resolve(eventId: String) async throws                          // السائق تحقق من الحافلة
+    func resolve(eventId: String) async throws                          // تم الحل: السائق تحقق، أو الطالب وصل متأخر
 }
 
 // التنفيذ فوق Firebase REST
@@ -97,6 +97,7 @@ final class FirebaseEventService: TripEventFeed, TripEventPublishing {
         ]
         if let busId = alert.busId { body[TripEventField.busId] = busId }
         if let cause = alert.causeEventId { body[ExtraEventField.causeEventId] = cause }
+        if let late = alert.lateMinutes { body[ExtraEventField.lateMinutes] = late }      // دقائق التأخير
         return try await client.createIfAbsent(body, at: FirebasePath.item(alert.eventId, in: Config.Firebase.eventsCollectionPath))
     }
 

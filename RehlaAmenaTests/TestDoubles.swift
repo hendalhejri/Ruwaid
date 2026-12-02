@@ -89,8 +89,14 @@ enum Fixture {
     }
 
     // حدث في /events
-    static func eventJSON(type: String, studentId: String, busId: String, timestamp: Double) -> String {
-        #"{"type": "\#(type)", "studentId": "\#(studentId)", "busId": "\#(busId)", "stopId": "stop_10", "timestamp": \#(timestamp)}"#
+    // causeEventId / lateMinutes / resolvedAt اختيارية (للتصعيد والوصول المتأخر)
+    static func eventJSON(type: String, studentId: String, busId: String, timestamp: Double,
+                          causeEventId: String? = nil, lateMinutes: Int? = nil, resolvedAt: Double? = nil) -> String {
+        var extra = ""
+        if let causeEventId { extra += #", "causeEventId": "\#(causeEventId)""# }
+        if let lateMinutes { extra += #", "lateMinutes": \#(lateMinutes)"# }
+        if let resolvedAt { extra += #", "resolvedAt": \#(resolvedAt)"# }
+        return #"{"type": "\#(type)", "studentId": "\#(studentId)", "busId": "\#(busId)", "stopId": "stop_10", "timestamp": \#(timestamp)\#(extra)}"#
     }
 
     // مرور في /checkpoints

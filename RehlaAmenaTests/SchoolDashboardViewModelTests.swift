@@ -83,4 +83,16 @@ final class SchoolDashboardViewModelTests: XCTestCase {
         await dashboard.refresh()
         XCTAssertEqual(dashboard.alerts.first?.title, "🚨 تصعيد: طالب غير معروف (حساس الوزن) ما زال داخل الحافلة ولم يتحقق السائق")
     }
+
+    func testSchoolSeesLateArrivalInsteadOfResolvedMissedAlert() async {
+        let now = Fixture.nowMilliseconds
+        client.responses["/events.json"] = Fixture.collection([
+            "m1": Fixture.eventJSON(type: "missedSchoolEntry", studentId: "student_03", busId: "bus_2", timestamp: now, resolvedAt: now + 1),
+            "m1_resolved": Fixture.eventJSON(type: "lateSchoolEntry", studentId: "student_03", busId: "bus_2", timestamp: now + 1,
+                                             causeEventId: "m1", lateMinutes: 4)
+        ])
+        await dashboard.refresh()
+        XCTAssertEqual(dashboard.alerts.map(\.title), ["✅ وصلت مها الدوسري المدرسة (متأخرة ٤ دقائق)"], "القديم انحل واختفى")
+        XCTAssertEqual(dashboard.alerts.first?.kind, .safe)
+    }
 }

@@ -137,4 +137,18 @@ final class FamilyViewModelTests: XCTestCase {
         XCTAssertEqual(AbsenceReportViewModel(preselectedChildId: "student_02").selectedChild(from: children)?.id, "student_02",
                        "من ملف الطفل: البلاغ لنفس الطفل")
     }
+
+    func testLateEntryRemovesAttentionAlertAndMarksItResolved() async {
+        let now = Fixture.nowMilliseconds
+        client.responses["/events.json"] = Fixture.collection([
+            "missedSchoolEntry_p2": Fixture.eventJSON(type: "missedSchoolEntry", studentId: "student_01", busId: "bus_1", timestamp: now,
+                                                      causeEventId: "p2"),
+            "missedSchoolEntry_p2_resolved": Fixture.eventJSON(type: "lateSchoolEntry", studentId: "student_01", busId: "bus_1", timestamp: now + 1,
+                                                               causeEventId: "missedSchoolEntry_p2", lateMinutes: 3)
+        ])
+        await viewModel.refresh()
+        XCTAssertTrue(viewModel.attentionAlerts.isEmpty, "وصل بعد التنبيه = يختفي من يحتاج انتباهك")
+        XCTAssertEqual(viewModel.todayEvents.first?.title, "✅ وصل سلمان المدرسة (متأخر ٣ دقائق)")
+        XCTAssertEqual(viewModel.todayEvents.first { $0.title.contains("ولم يدخل") }?.detail, "✅ تم الحل")
+    }
 }

@@ -14,6 +14,7 @@ struct GenderedWords {
     var stillOnBus: String { isFemale ? "ما زالت" : "ما زال" }
     var absentToday: String { isFemale ? "غائبة اليوم" : "غائب اليوم" }
     var notBoarded: String { isFemale ? "لم تركب بعد" : "لم يركب بعد" }
+    var late: String { isFemale ? "متأخرة" : "متأخر" }                 // للوصول بعد تنبيه المهلة
 }
 
 extension LocationTransition {
