@@ -8,7 +8,8 @@
 //     كل طالب بطاقته في المدى ينحسب لحاله، فلو مر طالبين مع بعض كل واحد ينحسب صح.
 //   - المفتاح المنزلق يختار النقطة: يسار = باب الباص، يمين = بوابة المدرسة.
 //   - مكان الطالب: home → onBus → offBus → atSchool → offSchool → onBus → home (نفس StudentLocationResolver في التطبيق).
-//     عند التشغيل، وقبل كل مرور، يقرأ حالة الطالب من /data/students/{id} (status + statusDay) عشان ما يختلف عن التطبيق
+//     عند التشغيل يقرأ حالة كل طالب من /data/students/{id} (status + statusDay) ويخزنها، ويحدّثها بعد كل كتابة ناجحة.
+//     ما فيه قراءة وقت المرور (عشان الحساسات ما تنتظر الشبكة)، فلو حرّكتي طالب من التطبيق وWokwi شغّال أعيدي تشغيله.
 //     لو انعادت المحاكاة؛ وحالة يوم قديم = البيت (نفس قاعدة التطبيق: كل يوم يبدأ من البيت).
 //     مرور ما يناسب مكانه → ما تتغير حالته وينكتب حدث anomaly للسائق والمدرسة.
 //   - حساس وزن HX711 واحد = مجموع وزن المقاعد (ما فيه مقعد مخصص لأحد).
@@ -21,7 +22,7 @@
 // المسارات والحقول (مطابقة للتطبيق):
 //   POST  /checkpoints.json          { studentId, checkpoint, direction, busId, schoolId, timestamp }  ← CheckpointPass
 //   POST  /events.json               { type: anomaly | childLeftOnBus, studentId, busId, checkpoint?, timestamp }  ← TripEventRecord
-//   GET   /data/students/{id}.json   عند التشغيل وقبل كل مرور: status, statusDay
+//   GET   /data/students/{id}.json   عند التشغيل بس: status, statusDay
 //   PATCH /data/students/{id}.json   { status: home | onBus | offBus | atSchool | offSchool | onBusReturn, statusDay }
 //   PATCH /busState/bus_1.json       { seatWeightKg }                                                    ← BusState
 // =====================================================================
@@ -85,12 +86,13 @@ struct Student {
   unsigned long tagSeenAt;                   // متى دخلت المدى
   int pendingAntenna;                        // أول هوائي قرأها في المرور الحالي (-1 = ما فيه)
   unsigned long pendingAt;                   // متى
+  bool reminded;                             // طبعنا تذكير "باقي ٣ ثواني" لهذا المرور؟
 };
 
 Student students[STUDENT_COUNT] = {
-  { "student_01", "سلمان العبدالله", "TAG-0001", HOME, false, 0, -1, 0 },   // زر ١ (ابن parent_01)
-  { "student_02", "دانة العبدالله",  "TAG-0002", HOME, false, 0, -1, 0 },   // زر ٢ (بنت parent_01)
-  { "student_07", "لمى الزهراني",    "TAG-0007", HOME, false, 0, -1, 0 }    // زر ٣ (ولي أمر ثاني)
+  { "student_01", "سلمان العبدالله", "TAG-0001", HOME, false, 0, -1, 0, false },   // زر ١ (ابن parent_01)
+  { "student_02", "دانة العبدالله",  "TAG-0002", HOME, false, 0, -1, 0, false },   // زر ٢ (بنت parent_01)
+  { "student_07", "لمى الزهراني",    "TAG-0007", HOME, false, 0, -1, 0, false }    // زر ٣ (ولي أمر ثاني)
 };
 
 // ===================== الأطراف (مطابقة لـ diagram.json) =====================
@@ -108,8 +110,10 @@ const int ANTENNA_OUTER = 0;                 // رقم الهوائي الخار
 const int ANTENNA_INNER = 1;                 // رقم الهوائي الداخلي
 
 // ===================== قيم ثابتة (نفس Config في التطبيق) =====================
-const unsigned long DIRECTION_WINDOW_MS = 4000;  // الهوائي الثاني لازم يقرأ خلال ٤ ثواني
-const unsigned long TAG_RANGE_MS = 10000;        // البطاقة تبقى في المدى ١٠ ثواني بعد ضغط الزر
+const unsigned long DIRECTION_WINDOW_MS = 10000; // في المحاكاة: ١٠ ثواني بين الهوائيين (الضغط على PIR ثم Simulate Motion ياخذ وقت)
+                                                 // القارئ الحقيقي أسرع، والتطبيق يستخدم ٤ ثواني (Config.Checkpoints.directionWindow)
+const unsigned long TAG_RANGE_MS = 20000;        // في المحاكاة: البطاقة تبقى في المدى ٢٠ ثانية بعد ضغط زرها
+const unsigned long COUNTDOWN_REMINDER_MS = 3000; // تذكير لما يبقى ٣ ثواني على نهاية النافذة
 const unsigned long BUTTON_DEBOUNCE_MS = 300;    // نتجاهل الارتداد
 const float SCALE_UNITS_PER_KG = 420.0;          // Wokwi HX711 نوع 50kg: 0–21000 = 0–50 كجم → 420 لكل كجم
 const float OCCUPIED_SEAT_KG = 10.0;             // فوق ١٠ كجم = فيه أحد (Config.Seats.occupiedThresholdKg)
@@ -285,7 +289,13 @@ void readStudentTags() {
 void expireTags() {
   for (int i = 0; i < STUDENT_COUNT; i++) {
     Student& student = students[i];
-    if (student.pendingAntenna != -1 && millis() - student.pendingAt > DIRECTION_WINDOW_MS) {
+    unsigned long waited = millis() - student.pendingAt;                 // كم مضى من النافذة
+    if (student.pendingAntenna != -1 && !student.reminded && waited + COUNTDOWN_REMINDER_MS >= DIRECTION_WINDOW_MS
+        && waited <= DIRECTION_WINDOW_MS) {
+      student.reminded = true;
+      Serial.println("⏳ باقي " + String(COUNTDOWN_REMINDER_MS / 1000) + " ثواني للهوائي الثاني (" + student.name + ")");
+    }
+    if (student.pendingAntenna != -1 && waited > DIRECTION_WINDOW_MS) {
       Serial.println("⏱️ مرور غير مكتمل لـ " + String(student.name) + " (هوائي واحد بس) — تجاهلناه");
       student.pendingAntenna = -1;
     }
@@ -324,6 +334,8 @@ void onAntennaRead(int antenna) {
     } else {
       student.pendingAntenna = antenna;          // أول هوائي (أو تكرر نفس الهوائي)
       student.pendingAt = millis();
+      student.reminded = false;
+      Serial.println("⏳ باقي " + String(DIRECTION_WINDOW_MS / 1000) + " ثواني للهوائي الثاني (" + student.name + ")");
     }
   }
   if (!anyTag) Serial.println("⚠️ " + antennaName + " عند " + checkpointName() + ": حركة بدون بطاقة UHF في المدى — اضغط زر الطالب قبل ما يمر");
@@ -331,11 +343,11 @@ void onAntennaRead(int antenna) {
 
 // مرور مكتمل: نحاول نسجّله، وبس لو انكتب فعلًا (HTTP 200 بعد المحاولات) نتحقق من مكان الطالب ونغيّر حالته.
 // لو ما انكتب، الحالة المحلية تبقى كما هي بالضبط — عشان ما تختلف عن /checkpoints اللي ما فيها هذا المرور أصلًا.
-// قبل التحقق نقرأ حالة الطالب من Firebase: لو تغيّرت من التطبيق (المحاكاة) وWokwi شغّال، ما نختلف عنه
+// الحالة من ذاكرة ESP32: تتزامن من Firebase عند التشغيل، وتتحدث بعد كل كتابة ناجحة —
+// ما نسوي GET وقت المرور عشان الحساسات ما توقف تنتظر الشبكة
 void completePass(int index, const String& direction) {
   Student& student = students[index];
   bool gate = isSchoolGate();
-  refreshLocationFromFirebase(index);            // آخر حالة معروفة قبل ما نقرر
   Serial.println(String(direction == "in" ? "➡️ داخل" : "⬅️ طالع") + " — " + student.name + " عند " + checkpointName()
                  + " · " + tripTitle(student.location));                                // الرحلة قبل المرور
   if (!postCheckpoint(index, direction)) {        // فشلت كل محاولات الإرسال
