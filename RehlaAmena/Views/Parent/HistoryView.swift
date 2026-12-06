@@ -3,6 +3,7 @@ import SwiftUI
 // سجل الرحلات
 struct HistoryView: View {
     @StateObject private var viewModel = HistoryViewModel()
+    @EnvironmentObject private var family: FamilyViewModel     // بيانات مرور وغياب أطفال ولي الأمر الحقيقية
 
     var body: some View {
         ScrollView {
@@ -12,8 +13,8 @@ struct HistoryView: View {
                     Text("هذا الشهر").tag(HistoryViewModel.Period.month)
                 }
                 .pickerStyle(.segmented)
-                HistorySummaryBar(summary: viewModel.summary)
-                ForEach(viewModel.days) { HistoryDayCard(day: $0) }
+                HistorySummaryBar(summary: viewModel.summary(for: family))          // ملخص حقيقي حسب الفترة المختارة
+                ForEach(viewModel.days(for: family)) { HistoryDayCard(day: $0) }    // الأيام الحقيقية حسب الفترة المختارة
             }
             .padding(24)
         }

@@ -1,11 +1,74 @@
+import Foundation                                      // Date و Calendar
 import Combine                                         // ObservableObject و @Published
 
-// سجل الرحلات
+// سجل الرحلات — الأيام والملخص يُبنون من بيانات FamilyViewModel الحقيقية (مرور /checkpoints وبلاغات /absences)
+// بدل MockData.history الثابتة، لأول طفل لولي الأمر (نفس افتراض بقية الشاشات مثل quickMessages وleaderName)
 @MainActor
 final class HistoryViewModel: ObservableObject {
-    enum Period { case week, month }                   // الفترة المختارة
+    // عدد الأيام المعروضة لكل فترة — تحديد الفترة فعليًا يغيّر عدد الأيام المحسوبة (مو بس اسمها)
+    enum Period: CaseIterable {
+        case week, month
+        var daysCount: Int { self == .week ? 7 : 30 }
+    }
 
     @Published var selectedPeriod: Period = .week      // هذا الأسبوع افتراضيًا
-    let summary = MockData.historySummary              // الملخص
-    let days = MockData.history                        // الأيام
+
+    // ملخص الفترة المختارة: رحلات مكتملة، أيام غياب، تنبيهات — لأول طفل لولي الأمر
+    func summary(for family: FamilyViewModel) -> HistorySummary {
+        guard family.childCards.first != nil else { return HistorySummary(completedTrips: "٠", absences: "٠", alerts: "٠") }
+        let trips = days(for: family).flatMap(\.trips)
+        let completed = trips.filter { $0.status == .done }.count              // "الذهاب"/"العودة" اللي اكتملت فعليًا
+        let absentDays = trips.filter { $0.status == .absent }.count           // أيام الغياب داخل الفترة
+        return HistorySummary(completedTrips: completed.arabic, absences: absentDays.arabic, alerts: alertsCount(for: family).arabic)
+    }
+
+    // أيام الفترة المختارة، الأحدث أول — لأول طفل لولي الأمر
+    func days(for family: FamilyViewModel) -> [HistoryDay] {
+        guard let child = family.childCards.first else { return [] }
+        return (0..<selectedPeriod.daysCount).map { dayCard(childId: child.id, dayOffset: -$0, family: family) }
+    }
+
+    // MARK: - بناء يوم وحدة
+
+    private func dayCard(childId: String, dayOffset: Int, family: FamilyViewModel) -> HistoryDay {
+        let day = DayFormatter.string(daysFromToday: dayOffset)
+        let title = dayOffset == 0 ? "اليوم، \(DayFormatter.displayText(for: day))" : DayFormatter.displayText(for: day)
+        if family.absences.contains(where: { $0.record.studentId == childId && $0.record.date == day }) {
+            return HistoryDay(title: title, trips: [HistoryTrip(label: "اليوم كامل", value: "غياب، تم إبلاغ المدرسة", status: .absent)])
+        }
+        let timeline = StudentLocationResolver().timeline(of: childId, passes: family.passes, day: day)
+        return HistoryDay(title: title, trips: [morningTrip(timeline), returnTrip(timeline)])
+    }
+
+    // "الذهاب": وقت الركوب ← وقت الوصول للمدرسة، أو "لم تبدأ بعد" لو ما ركب ذاك اليوم
+    private func morningTrip(_ timeline: LocationTimeline) -> HistoryTrip {
+        guard let boarded = timeline.transitions.first(where: { $0.to == .onBus }) else {
+            return HistoryTrip(label: "الذهاب", value: "لم تبدأ بعد", status: .pending)
+        }
+        let arrived = timeline.transitions.first { $0.to == .atSchool }
+        let value = "\(time(boarded.timestamp)) ← \(arrived.map { time($0.timestamp) } ?? "لم يصل بعد")"
+        return HistoryTrip(label: "الذهاب", value: value, status: arrived != nil ? .done : .pending)
+    }
+
+    // "العودة": وقت الخروج من المدرسة ← وقت الوصول للبيت، أو "لم تبدأ بعد" لو ما طلع من المدرسة ذاك اليوم
+    private func returnTrip(_ timeline: LocationTimeline) -> HistoryTrip {
+        guard let left = timeline.transitions.first(where: { $0.to == .offSchool }) else {
+            return HistoryTrip(label: "العودة", value: "لم تبدأ بعد", status: .pending)
+        }
+        let home = timeline.transitions.first { $0.to == .home }
+        let value = "\(time(left.timestamp)) ← \(home.map { time($0.timestamp) } ?? "لم يصل بعد")"
+        return HistoryTrip(label: "العودة", value: value, status: home != nil ? .done : .pending)
+    }
+
+    private func time(_ milliseconds: Double) -> String { Date(millisecondsSince1970: milliseconds).arabicShortTime }
+
+    // تنبيهات أول طفل العاجلة (نزل وما دخل، تصعيد...) داخل أيام الفترة المختارة
+    private func alertsCount(for family: FamilyViewModel) -> Int {
+        guard let childId = family.childCards.first?.id else { return 0 }
+        let daysInRange = Set((0..<selectedPeriod.daysCount).map { DayFormatter.string(daysFromToday: -$0) })
+        return family.events.filter {
+            $0.record.studentId == childId && $0.record.type.isUrgent
+                && daysInRange.contains(DayFormatter.string(from: Date(millisecondsSince1970: $0.record.timestamp)))
+        }.count
+    }
 }

@@ -4,6 +4,7 @@ import MapKit                                          // الخريطة
 // خريطة موقع الباص
 struct MapScreen: View {
     @EnvironmentObject private var session: LiveTripViewModel
+    @EnvironmentObject private var family: FamilyViewModel     // عشان رقم لوحة الحافلة (بيانات حقيقية مو تجريبية)
 
     var body: some View {
         Map {
@@ -20,8 +21,8 @@ struct MapScreen: View {
                 IconCircle(systemName: "graduationcap.fill", color: .white, background: .brandPrimary, size: 40)
             }
         }
-        .safeAreaInset(edge: .top) { MapStatusBar() }
-        .safeAreaInset(edge: .bottom) { TripSheet() }
+        .safeAreaInset(edge: .top) { MapStatusBar(busNumberText: family.childCards.first?.bus ?? "—") }   // رقم الحافلة الحقيقي أو "—" لو ما فيه طالب محمّل بعد
+        .safeAreaInset(edge: .bottom) { TripSheet(etaMinutes: session.etaMinutes, arrivalTimeText: session.etaArrivalTimeText, progress: session.routeProgress) }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -33,10 +34,11 @@ private extension Coordinate {
 
 // الشريط العلوي فوق الخريطة
 private struct MapStatusBar: View {
+    let busNumberText: String                                   // لوحة الحافلة الحقيقية (أو "—")
+
     var body: some View {
         HStack {
-            Text("باص رقم ١٢ · في الطريق للمدرسة")
-                .font(.subheadline.bold())
+            Text("باص \(busNumberText) · في الطريق للمدرسة")
             Spacer()
             LiveBadge()
         }
@@ -49,6 +51,15 @@ private struct MapStatusBar: View {
 
 // بطاقة الرحلة أسفل الخريطة
 struct TripSheet: View {
+    let etaMinutes: Int?             // الوقت المتبقي بالدقائق من السرعة الحقيقية — nil يعني ما توفرت بيانات GPS كافية
+    let arrivalTimeText: String?     // وقت الوصول المتوقع كنص عربي — nil لنفس السبب
+    let progress: Double?            // نسبة التقدم من المنزل للمدرسة — nil يعني ما وصلت قراءة GPS حقيقية بعد
+
+    // "٨ دقائق" أو "—" لو ما توفر وقت حقيقي (بدل رقم وهمي)
+    private var remainingText: String {
+        etaMinutes.map { "\($0.arabic) \($0 == 1 ? "دقيقة" : "دقائق")" } ?? "—"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .bottom) {
@@ -56,7 +67,7 @@ struct TripSheet: View {
                     Text("يصل المدرسة بعد")
                         .font(.footnote)
                         .foregroundStyle(Color.textSecondary)
-                    Text("٨ دقائق")
+                    Text(remainingText)
                         .font(.title.bold())
                 }
                 Spacer()
@@ -64,12 +75,12 @@ struct TripSheet: View {
                     Text("الوصول المتوقع")
                         .font(.footnote)
                         .foregroundStyle(Color.textSecondary)
-                    Text("٧:١٥ ص")
+                    Text(arrivalTimeText ?? "—")                // "—" لو ما قدرنا نحسب (بدل وقت وهمي)
                         .font(.title3.bold())
                         .foregroundStyle(Color.brandPrimary)
                 }
             }
-            ProgressView(value: 0.6)
+            ProgressView(value: progress ?? 0)                  // صفر = ما وصلت قراءة حقيقية بعد (مو رقم وهمي ثابت)
                 .tint(.safe)
             Divider()
             LeaderRow()

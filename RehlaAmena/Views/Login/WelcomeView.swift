@@ -12,7 +12,6 @@ struct WelcomeView: View {
                 WelcomeHeader()                        // الشعار والاسم
                 rolePicker                             // اختيار الحساب
                 Spacer()
-                DemoShortcutsRow()                     // الأزرار المؤقتة
                 PrimaryButton(title: "متابعة", action: viewModel.continueToLogin)
                     .padding(.horizontal, 24)
                 Text("بالمتابعة، أنت توافق على الشروط وسياسة الخصوصية")
@@ -80,31 +79,6 @@ private struct WelcomeHeader: View {
                 .fill(Color.brandPrimary)
                 .ignoresSafeArea(edges: .top)
         }
-    }
-}
-
-// ===== أزرار مؤقتة للعرض والتجربة — احذفيها قبل التسليم النهائي =====
-private struct DemoShortcutsRow: View {
-    var body: some View {
-        HStack(spacing: 12) {                                         // الزرين جنب بعض
-            NavigationLink {
-                BusModeView()                                         // الجوال يصير باص ويرسل موقعه
-            } label: {
-                Label("وضع الباص", systemImage: "bus.fill")
-                    .frame(maxWidth: .infinity)                       // نص العرض
-            }
-            NavigationLink {
-                TripReplayView()                                      // يعيد رحلة Geolife من CSV
-            } label: {
-                Label("إعادة رحلة حقيقية", systemImage: "arrow.triangle.turn.up.right.circle")
-                    .frame(maxWidth: .infinity)
-            }
-        }
-        .font(.subheadline)                                           // أصغر من زر "متابعة"
-        .buttonStyle(.bordered)                                       // شكل ثانوي
-        .tint(Color.brandPrimary)
-        .padding(.horizontal, 24)
-        .padding(.bottom, 12)
     }
 }
 

@@ -11,6 +11,7 @@ final class SchoolDashboardViewModel: ObservableObject {
     @Published private(set) var absentTodayIds: Set<String> = []           // غائبين اليوم
     @Published private(set) var buses: [String: BusProfile] = [:]          // الحافلات
     @Published private(set) var driverNames: [String: String] = [:]        // driverId → الاسم
+    @Published private(set) var parents: [String: ParentProfile] = [:]     // parentId → بياناته (الاسم والجوال) — للتواصل عند الغياب أو الطوارئ
 
     private let studentDirectory: StudentDirectory     // /data/students
     private let driverDirectory: DriverDirectory       // /data/buses و /data/drivers
@@ -19,6 +20,7 @@ final class SchoolDashboardViewModel: ObservableObject {
     private let absenceRegistry: AbsenceRegistry       // /absences
     private let alertWriter: DerivedAlertWriting       // يكتب المهل والتصعيد
     private let assignmentResolver: BusAssignmentResolving   // قائد كل حافلة اليوم
+    private let parentDirectory: ParentDirectory       // /data/parents — بيانات أولياء الأمور لشاشات المدرسة
     private let resolver = StudentLocationResolver()   // المكان من المرور
     private let errorLogger: ErrorLogging
 
@@ -26,12 +28,12 @@ final class SchoolDashboardViewModel: ObservableObject {
         self.init(studentDirectory: FirebaseStudentService(), driverDirectory: FirebaseDriverService(),
                   checkpointLog: FirebaseCheckpointService(), eventFeed: FirebaseEventService(),
                   absenceRegistry: FirebaseAbsenceService(), alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
-                  assignmentResolver: BusAssignmentResolver(), errorLogger: ConsoleErrorLogger())
+                  assignmentResolver: BusAssignmentResolver(), parentDirectory: FirebaseParentService(), errorLogger: ConsoleErrorLogger())
     }
 
     init(studentDirectory: StudentDirectory, driverDirectory: DriverDirectory, checkpointLog: CheckpointLog,
          eventFeed: TripEventFeed, absenceRegistry: AbsenceRegistry, alertWriter: DerivedAlertWriting,
-         assignmentResolver: BusAssignmentResolving, errorLogger: ErrorLogging) {
+         assignmentResolver: BusAssignmentResolving, parentDirectory: ParentDirectory, errorLogger: ErrorLogging) {
         self.studentDirectory = studentDirectory
         self.driverDirectory = driverDirectory
         self.checkpointLog = checkpointLog
@@ -39,6 +41,7 @@ final class SchoolDashboardViewModel: ObservableObject {
         self.absenceRegistry = absenceRegistry
         self.alertWriter = alertWriter
         self.assignmentResolver = assignmentResolver
+        self.parentDirectory = parentDirectory
         self.errorLogger = errorLogger
     }
 
@@ -64,8 +67,20 @@ final class SchoolDashboardViewModel: ObservableObject {
             try await alertWriter.writeDueAlerts(passes: passes, events: recent, studentIds: Set(students.keys),
                                                  studentBus: students.mapValues(\.busId), now: Date())
             events = recent.filter { CheckpointAlertPolicy.audience(for: $0.record).contains(.school) }   // اللي يخص المدرسة
+            await loadParents()   // أولياء أمور كل الطلاب — عشان صف الطالب يعرض اسم وجوال ولي أمره
         } catch {
             errorLogger.log(error, context: "لوحة المدرسة")
+        }
+    }
+
+    // أولياء أمور كل الطلاب الحاليين؛ فشل واحد ما يوقف الباقي (الصف يعرض بدون رقم بس)
+    private func loadParents() async {
+        for parentId in Set(students.values.map(\.parentId)) where parents[parentId] == nil {
+            do {
+                if let parent = try await parentDirectory.parent(withId: parentId) { parents[parentId] = parent }
+            } catch {
+                errorLogger.log(error, context: "ولي الأمر \(parentId)")
+            }
         }
     }
 
@@ -103,9 +118,11 @@ final class SchoolDashboardViewModel: ObservableObject {
         let status = absentTodayIds.contains(id)
             ? (title: GenderedWords(isFemale: profile.isFemale).absentToday, kind: EventKind.info)
             : timeline.location.status(isFemale: profile.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
+        let parent = parents[profile.parentId]   // بيانات ولي الأمر لو وصلت (قد تكون لسه ما تحمّلت)
         return Student(id: id, name: profile.name,
                        grade: FamilyViewModel.gradeName(profile.grade).replacingOccurrences(of: "الصف ", with: ""),
-                       bus: busLabel(profile.busId), statusTitle: status.title, statusKind: status.kind)
+                       bus: busLabel(profile.busId), statusTitle: status.title, statusKind: status.kind,
+                       parentName: parent?.name, parentPhone: parent?.phone)
     }
 
     // MARK: - التنبيهات

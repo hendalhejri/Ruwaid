@@ -15,6 +15,9 @@ final class SchoolDashboardViewModelTests: XCTestCase {
             "bus_1": Fixture.busJSON(primary: "driver_1"),
             "bus_2": Fixture.busJSON(primary: "driver_2")
         ])
+        // بيانات أولياء أمور الطلاب في Fixture.studentsJSON (parent_01 لسلمان ودانة، parent_02 لمها)
+        client.responses["/data/parents/parent_01.json"] = #"{"name": "ناصر العبدالله", "phone": "0500000001", "childIds": ["student_01", "student_02"]}"#
+        client.responses["/data/parents/parent_02.json"] = #"{"name": "خالد الدوسري", "phone": "0500000002", "childIds": ["student_03"]}"#
         dashboard = SchoolDashboardViewModel(studentDirectory: FirebaseStudentService(client: client),
                                              driverDirectory: FirebaseDriverService(client: client),
                                              checkpointLog: FirebaseCheckpointService(client: client),
@@ -23,6 +26,7 @@ final class SchoolDashboardViewModelTests: XCTestCase {
                                              alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                                                              policy: CheckpointAlertPolicy(escalationTimeout: 60, missedEntryTimeout: 600, missedBoardingTimeout: 600)),
                                              assignmentResolver: BusAssignmentResolver(),
+                                             parentDirectory: FirebaseParentService(client: client),   // بيانات أولياء الأمور للمدرسة
                                              errorLogger: RecordingLogger())
     }
 
@@ -94,5 +98,15 @@ final class SchoolDashboardViewModelTests: XCTestCase {
         await dashboard.refresh()
         XCTAssertEqual(dashboard.alerts.map(\.title), ["✅ وصلت مها الدوسري المدرسة (متأخرة ٤ دقائق)"], "القديم انحل واختفى")
         XCTAssertEqual(dashboard.alerts.first?.kind, .safe)
+    }
+
+    // المدرسة تحتاج اسم وجوال ولي الأمر لكل طالب (للتواصل عند الغياب أو الطارئ) — بدون اتصال هاتفي يدوي لتتبّع البيانات
+    func testSchoolSeesParentContactInfoForStudents() async {
+        await dashboard.refresh()
+        let rows = Dictionary(uniqueKeysWithValues: dashboard.studentRows.map { ($0.id, $0) })
+        XCTAssertEqual(rows["student_01"]?.parentName, "ناصر العبدالله", "سلمان وليه ناصر")
+        XCTAssertEqual(rows["student_01"]?.parentPhone, "0500000001")
+        XCTAssertEqual(rows["student_03"]?.parentName, "خالد الدوسري", "مها وليها خالد (ولي أمر مختلف)")
+        XCTAssertEqual(rows["student_03"]?.parentPhone, "0500000002")
     }
 }
