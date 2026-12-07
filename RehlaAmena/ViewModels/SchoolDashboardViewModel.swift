@@ -164,6 +164,7 @@ final class SchoolDashboardViewModel: ObservableObject {
     var busCount: Int { buses.count }
     var studentsOnBoardCount: Int { students.keys.filter { location(of: $0).location.isOnBus }.count }
     var totalStudentsCount: Int { students.count }
+    var absentTodayCount: Int { absentTodayIds.count }   // عدد الغائبين اليوم (لخانة ملخص اليوم عند المدرسة)
 
     private func busLabel(_ busId: String) -> String { buses[busId]?.plate ?? busId }
     private func isToday(_ milliseconds: Double) -> Bool {

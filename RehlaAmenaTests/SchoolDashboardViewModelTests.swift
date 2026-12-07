@@ -109,4 +109,15 @@ final class SchoolDashboardViewModelTests: XCTestCase {
         XCTAssertEqual(rows["student_03"]?.parentName, "خالد الدوسري", "مها وليها خالد (ولي أمر مختلف)")
         XCTAssertEqual(rows["student_03"]?.parentPhone, "0500000002")
     }
+
+    // عدد الغائبين اليوم لازم يطابق بلاغات /absences (خانة ملخص اليوم الرابعة عند المدرسة)
+    func testAbsentTodayCountMatchesAbsenceReports() async {
+        client.responses["/absences.json"] = Fixture.collection([
+            "a1": Fixture.absenceJSON(studentId: "student_01", busId: "bus_1", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds),
+            "a2": Fixture.absenceJSON(studentId: "student_03", busId: "bus_2", date: Fixture.day(0), createdAt: Fixture.nowMilliseconds),
+            "a_old": Fixture.absenceJSON(studentId: "student_02", busId: "bus_1", date: Fixture.day(-1), createdAt: Fixture.yesterdayMilliseconds)   // يوم ثاني: لا يُحسب
+        ])
+        await dashboard.refresh()
+        XCTAssertEqual(dashboard.absentTodayCount, 2)
+    }
 }

@@ -139,16 +139,19 @@ extension DriverSessionViewModel {
                            kind: .absence,
                            studentName: student.name,
                            occurredAt: Date(millisecondsSince1970: absence.record.createdAt),
-                           absenceDate: absence.record.date)
+                           absenceDate: absence.record.date,
+                           isFemale: student.isFemale)
     }
 
     func makeBusAlert(from event: IdentifiedTripEvent) -> DriverAlert {
-        DriverAlert(id: event.id,
+        let student = roster[event.record.studentId]                              // nil لو حساس الوزن بدون هوية معروفة
+        return DriverAlert(id: event.id,
                     kind: event.record.type == .anomaly ? .anomaly : .childLeftOnBus,
-                    studentName: roster[event.record.studentId]?.name ?? DriverAlertText.unknownStudentName,
+                    studentName: student?.name ?? DriverAlertText.unknownStudentName,
                     occurredAt: Date(millisecondsSince1970: event.record.timestamp),
                     absenceDate: nil,
-                    checkpoint: event.record.checkpoint)
+                    checkpoint: event.record.checkpoint,
+                    isFemale: student?.isFemale ?? false)                          // عشان "ما زالت" تظهر للبنت في الشاشة الحمراء
     }
 
     // نفس NotificationService حق ولي الأمر

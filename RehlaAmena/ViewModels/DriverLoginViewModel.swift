@@ -18,7 +18,8 @@ final class DriverLoginViewModel: ObservableObject {
         self.driverDirectory = driverDirectory
     }
 
-    private var trimmedCode: String { driverCode.trimmingCharacters(in: .whitespaces) }   // بدون مسافات زايدة
+    // بدون مسافات زايدة، وأي رقم عربي/فارسي محوّل لإنجليزي، عشان يطابق الرمز المخزّن دائمًا بأرقام إنجليزية
+    private var trimmedCode: String { driverCode.trimmingCharacters(in: .whitespaces).normalizedDigits }
     var canSubmit: Bool { !trimmedCode.isEmpty && !isWorking }                           // الزر مفعّل؟
 
     // سطر المساعدة في نسخة التطوير: "للتجربة: 1001 / 1002 / 1003"

@@ -42,6 +42,9 @@ struct SchoolBusesView: View {
             SummaryItem(value: "\(dashboard.studentsOnBoardCount.arabic) من \(dashboard.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
             Divider()
             SummaryItem(value: dashboard.alerts.count.arabic, label: "تحتاج انتباه", color: .warning)
+            Divider()
+            // خانة رابعة: عدد الطلاب الغائبين اليوم من بلاغات /absences
+            SummaryItem(value: dashboard.absentTodayCount.arabic, label: "غائب اليوم", color: .textSecondary)
         }
         .frame(height: 56)
         .cardStyle()

@@ -28,4 +28,5 @@ struct DriverAlert: Identifiable {
     let occurredAt: Date                               // وقت الحدث
     let absenceDate: String?                           // يوم الغياب (للبلاغات فقط)
     var checkpoint: CheckpointKind? = nil              // النقطة (للقراءة غير المتوقعة)
+    var isFemale: Bool = false                         // لتصريف نص التنبيه (ما زال / ما زالت)
 }

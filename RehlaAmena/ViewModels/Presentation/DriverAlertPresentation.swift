@@ -10,7 +10,7 @@ extension DriverAlert {
     var message: String {
         switch kind {
         case .childLeftOnBus:
-            TripEventType.childLeftOnBus.notificationMessage(childName: studentName)   // نفس نص ولي الأمر
+            TripEventType.childLeftOnBus.notificationMessage(childName: studentName, isFemale: isFemale)   // نفس نص ولي الأمر، بتصريف جنس الطفل
         case .absence:
             "\(studentName) غائب \(absenceDayText)"
         case .anomaly:

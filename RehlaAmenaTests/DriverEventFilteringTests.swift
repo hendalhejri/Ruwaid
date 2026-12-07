@@ -69,6 +69,30 @@ final class DriverEventFilteringTests: XCTestCase {
         XCTAssertEqual(session.activeUrgentAlert?.id, "e1", "الشاشة الحمراء تطلع")
     }
 
+    // الشاشة الحمراء لازم تتصرف حسب جنس الطالب: "ما زال" للولد
+    func testChildLeftOnBusAlertUsesMasculineForBoy() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_01", busId: "bus_1", timestamp: Fixture.nowMilliseconds)   // سلمان (ولد)
+        ])
+        await session.refresh()
+        XCTAssertEqual(session.activeUrgentAlert?.message, "⚠️ تنبيه عاجل: سلمان العبدالله ما زال داخل الحافلة بعد انتهاء الرحلة")
+    }
+
+    // ونفس الشاشة لازم تقول "ما زالت" للبنت
+    func testChildLeftOnBusAlertUsesFeminineForGirl() async {
+        setBuses()
+        let session = makeSession(driverId: "driver_1")
+        await session.refresh()
+        client.responses["/events.json"] = Fixture.collection([
+            "e1": Fixture.eventJSON(type: "childLeftOnBus", studentId: "student_02", busId: "bus_1", timestamp: Fixture.nowMilliseconds)   // دانة (بنت)
+        ])
+        await session.refresh()
+        XCTAssertEqual(session.activeUrgentAlert?.message, "⚠️ تنبيه عاجل: دانة العبدالله ما زالت داخل الحافلة بعد انتهاء الرحلة")
+    }
+
     func testDriverRosterContainsOnlyOwnBusStudents() async {
         setBuses()
         let session = makeSession(driverId: "driver_1")
