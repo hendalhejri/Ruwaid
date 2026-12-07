@@ -115,7 +115,7 @@ RehlaAmena/
 │
 └── Resources/           demo_bus_trip.csv و Assets.xcassets
 
-RehlaAmenaTests/         اختبارات XCTest (٧١ اختبار)
+RehlaAmenaTests/         اختبارات XCTest (٩١ اختبار)
 ├── TestDoubles.swift         Firebase وهمي + تنبيهات وسجل وهميين
 ├── BusAssignmentResolverTests.swift · DriverEventFilteringTests.swift
 ├── ParentNotificationFilteringTests.swift · ServiceFilteringTests.swift · FamilyViewModelTests.swift
@@ -650,7 +650,52 @@ DriverSessionViewModel (كل ٣ ثواني)
 
 ---
 
-## ٩. ملاحظات
+## ٩. استخدام بيانات Kaggle (Geolife)
+
+مو مجرد شاشة تجريبية: أرقام ETA وتنبيه التأخير في التطبيق مبنية فعليًا على تحليل إحصائي حقيقي لبيانات GPS حقيقية، ومسار الحافلة المعروض مسار حقيقي مسجَّل، مو مسار مرسوم يدويًا.
+
+### المصدر والترخيص
+
+- **المصدر:** Microsoft Research Asia — **Geolife GPS Trajectories (v1.3)**، ١٨٢ مستخدم في بكين على مدى أكثر من خمس سنوات، ٦٩ منهم وسموا رحلاتهم بوسيلة النقل (مشي، باص، سيارة...). نفس المجموعة متوفرة أيضًا على Kaggle كمرآة لنفس البيانات.
+- **الترخيص:** Microsoft Research License Agreement (**MSR-LA — Non-Commercial Use Only**). يسمح بالاستخدام للتدريس والبحث الأكاديمي والعرض الشخصي **بدون توزيع البيانات أو أي عمل مشتق منها بأي شكل**. لهذا:
+  - الرحلات الـ ٣٤ الخام (`bus_trip_*.csv`, `bus_trips_summary.csv`) تُكتب محليًا في `scripts/data/` **ولا تُرفع لـ git** (مستبعدة في `.gitignore`).
+  - الملف الوحيد المحفوظ والمستخدم فعليًا من التطبيق هو `Resources/geolife_stats.json`: إحصاءات مجمّعة (متوسط، وسيط، نسبة مئوية...) لا بيانات GPS خام، فما تندرج تحت قيد "التوزيع".
+  - `demo_bus_trip.csv` (مسار واحد مُعاد تشغيله في «وضع الباص») موجود من قبل هذا التحليل لغرض العرض والاختبار الأكاديمي البحت؛ لو صار المستودع عامًا لازم يُعاد النظر في وجوده بما يوافق MSR-LA.
+- **المراجع الثلاثة المطلوبة** (من الدليل الرسمي للبيانات، قسم Paper Citation):
+  1. Yu Zheng, Lizhu Zhang, Xing Xie, Wei-Ying Ma. *Mining interesting locations and travel sequences from GPS trajectories*. WWW 2009, Madrid, Spain. ACM Press: 791–800.
+  2. Yu Zheng, Quannan Li, Yukun Chen, Xing Xie, Wei-Ying Ma. *Understanding Mobility Based on GPS Data*. UbiComp 2008, Seoul, Korea. ACM Press: 312–321.
+  3. Yu Zheng, Xing Xie, Wei-Ying Ma. *GeoLife: A Collaborative Social Networking Service among User, location and trajectory*. IEEE Data Engineering Bulletin, 33(2), 2010, pp. 32–40.
+
+### طريقة التنظيف (`scripts/analyze_geolife.py`)
+
+1. لكل مستخدم عنده `labels.txt`: نقرأ المقاطع اللي وسيلتها `bus` (٢٨٥٣ مقطع مرشّح عبر ٦٩ مستخدم).
+2. نحمّل نقاط GPS الخام لنفس المستخدم من ملفات `.plt`، ونقتطع النقاط اللي وقتها داخل نافذة كل مقطع (`bisect` على الوقت).
+3. نحسب لكل مقطع: المسافة (مجموع Haversine بين كل نقطتين متتاليتين)، المدة (من أول نقطة لآخر نقطة فعليًا وصلت)، متوسط السرعة = المسافة ÷ المدة، ووقت التوقف (مجموع الفترات اللي سرعتها اللحظية < ١ كم/س).
+4. **نستبعد رحلات الطرق السريعة:** متوسط سرعة > ٥٠ كم/س أو مسافة > ٤٠ كم — مو تمثيل واقعي لرحلة باص داخل الحي.
+5. **نستبعد المقاطع الضعيفة:** أقل من ٥٠ نقطة GPS أو أقل من ٢٠ دقيقة — عشان نضمن تقدير سرعة يُعتمد عليه، مو إشارة قصيرة/تسجيل متقطع.
+6. من الـ ٩٦٢ مقطع اللي عدّت كل الفلاتر، نختار **رحلة واحدة (الأطول) لكل مستخدم** — عشان ما يسيطر مستخدم واحد كرر نفس الرحلة يوميًا على العينة. النتيجة: **٣٤ رحلة باص حقيقية**، واحدة لكل مستخدم ساهم.
+7. نحسب الإحصاءات النهائية على هذي الـ ٣٤ فقط، ونكتبها في `geolife_stats.json`، ونرسم ٣ رسوم (`docs/charts/`): توزيع السرعة، توزيع المدة (مع خط النسبة ٩٠)، توزيع وقت التوقف.
+
+### الأرقام المستخرجة (من الـ ٣٤ رحلة)
+
+| الإحصاء | القيمة | وين تُستخدم |
+|---|---|---|
+| متوسط السرعة | ١٢.٧٠ كم/س | `Config.Geolife.averageSpeedKmh` → ETA |
+| وسيط السرعة | ١٠.٩٤ كم/س | `Config.Geolife.medianSpeedKmh` (مرجعي) |
+| النسبة المئوية ٩٠ لمدة الرحلة | ٢٣٠.٧٤ دقيقة | `Config.Geolife.p90DurationMinutes` → تنبيه «الحافلة متأخرة» |
+| متوسط وقت التوقف | ٥٤.٢٩ دقيقة | `Config.Geolife.averageStopTimeMinutes` (مرجعي) |
+
+### وين يستخدمها التطبيق
+
+- **`Services/GeolifeStats.swift`** يقرأ `geolife_stats.json` من حزمة التطبيق وقت التشغيل (مرة وحدة)، و**`Config.Geolife`** يعرض كل رقم كخاصية محسوبة مع قيمة احتياطية مطابقة لنفس رقم الملف لو تعذّرت القراءة — كل قيمة معلّقة بتعليق «مصدره: Geolife».
+- **ETA (`LiveTripViewModel+Parent.etaMinutes`):** المسافة المتبقية **على نفس مسار** `demo_bus_trip.csv` (أقرب نقطة لموقع الباص الحالي حتى آخر نقطة في المسار) ÷ `Config.Geolife.averageSpeedKmh` — تظهر في بطاقة «موقع الباص» (`BusLocationCard` و`TripSheet`).
+- **تنبيه «الحافلة متأخرة» (`LiveTripViewModel+Parent.isBusDelayed`):** `true` لو تجاوزت مدة الرحلة الحالية (`elapsedTripMinutes`، تُرسل مع كل تحديث موقع) قيمة `Config.Geolife.p90DurationMinutes`.
+- **مسار bus_1 ونقاط التوقف:** `demo_bus_trip.csv` (نفس الملف، رحلة Geolife حقيقية واحدة) هو مسار bus_1 المعروض. حدّدنا على نفس المسار ٣ نقاط (البداية/الثلث/الثلثين) وحدّثنا بها إحداثيات محطات bus_1 الحقيقية الثلاث: `stop_10` (محطة سلمان) = بداية المسار، `stop_02` = الثلث، `stop_01` (محطة دانة) = الثلثين — وحدّثنا إحداثية مدرسته (`school_1`) لتكون آخر نقطة في المسار. اخترنا `stop_10` كبداية عمدًا عشان تنبيه اقتراب الحافلة يطلع فورًا لما تبدأ «إعادة رحلة حقيقية» في العرض (موضّح بملاحظة في `/data/stops/_info`).
+- **تنبيه اقتراب الحافلة (`ProximityAlertPolicy`):** لما تقلّ المسافة بين موقع الباص الحالي وإحداثية محطة أحد الطلاب عن `Config.Proximity.approachRadiusMeters` (٥٠٠ متر — رقم ثابت من متطلبات الميزة، مو من البيانات)، يُكتب حدث `busApproaching` (مرة وحدة باليوم لكل طالب/محطة) عبر `DerivedAlertWriter.writeApproachAlerts`، ويوصل لولي الأمر بنفس مسار التنبيهات الموجود.
+
+---
+
+## ١٠. ملاحظات
 
 - **الوضع الداكن:** التطبيق مثبّت على المظهر الفاتح (`UIUserInterfaceStyle = Light` في إعدادات الـ Target)، لأن تصميم Sketch ألوانه ثابتة للوضع الفاتح. بدون هذا الإعداد، أي نص بدون لون صريح يصير أبيض على الخلفيات البيضاء الثابتة. ونص الحقول وعناوينها بلون ثابت `textPrimary` (`inputTextStyle()`). لو تبين وضع داكن حقيقي، يحتاج تصميم ألوان داكنة للهوية أول.
 - ‏`isLive` في `LiveTripViewModel` غير مستخدم في الشاشات حاليًا، وتُرك عمدًا لاستخدامه لاحقًا مع حساسات ESP32.

@@ -28,4 +28,5 @@ struct TripLocationUpdate {
     let speedKmh: Double                               // السرعة كم/س
     let updatedAt: Date                                // وقت الإرسال
     let source: String                                 // مصدر الموقع
+    let elapsedTripMinutes: Double                     // الوقت من بداية هذي الرحلة بالدقائق (لتنبيه "الحافلة متأخرة")
 }

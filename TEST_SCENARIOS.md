@@ -108,7 +108,7 @@
 
 | 4.6 | الحافلة فاضية والمقاعد فاضية ← «إنهاء الرحلة» | «الحافلة فاضية — ما فيه أحد منسي»، وما ينكتب شي |
 
-## ٩. الاختبارات الآلية (٧١)
+## ٩. الاختبارات الآلية (٩١)
 
 ```
 xcodebuild test -project RehlaAmena.xcodeproj -scheme RehlaAmena -destination 'platform=iOS Simulator,name=iPhone 17'
@@ -124,3 +124,4 @@ xcodebuild test -project RehlaAmena.xcodeproj -scheme RehlaAmena -destination 'p
 | `DemoDayResetTests` | «بدء يوم جديد» يمسح `/checkpoints` و`/events` و`/busState` بس، ويرجّع كل الطلاب للبيت، وما يلمس `/data` ولا `/absences` ولا `/trip` |
 | `SchoolDashboardViewModelTests` | كل الطلاب ومكانهم، واللي نزلوا وما دخلوا، وتنبيهات المدرسة فقط، والتصعيد بوزن بدون طالب |
 | `BusAssignmentResolverTests` · `ServiceFilteringTests` | تكليف السائق، وفلترة الخدمات |
+| `GeolifeFeatureTests` | الوقت المتوقع للوصول على مسار الرحلة الحقيقي (مو خط مستقيم) بمتوسط سرعة Geolife، وتنبيه «الحافلة متأخرة» مقابل النسبة المئوية ٩٠، وتنبيه اقتراب الحافلة من محطة طالب (ضمن ٥٠٠ م، حافلة صحيحة، مرة وحدة باليوم) |

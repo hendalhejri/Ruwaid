@@ -17,28 +17,26 @@ extension LiveTripViewModel {
         return Coordinate(latitude: latitude, longitude: longitude)
     }
 
-    // المسافة المتبقية من موقع الباص الحقيقي للمدرسة بالمتر — nil لو ما وصلت قراءة GPS حقيقية بعد
+    // المسافة المتبقية من موقع الباص الحقيقي حتى نهاية مسار bus_1 الحقيقي (demo_bus_trip.csv) بالمتر
+    // نلقى أقرب نقطة على المسار لموقع الباص، ونجمع المسافة من هناك لآخر نقطة (المدرسة) — nil لو ما وصلت GPS أو المسار فاضي
     var remainingDistanceMeters: Double? {
-        guard let realBusCoordinate else { return nil }
-        return GeoDistanceService().distanceInMeters(
-            from: TripPoint(time: Date(), lat: realBusCoordinate.latitude, lng: realBusCoordinate.longitude),
-            to: TripPoint(time: Date(), lat: MockData.schoolCoordinate.latitude, lng: MockData.schoolCoordinate.longitude))
+        guard let realBusCoordinate, let nearestIndex = nearestRoutePointIndex(to: realBusCoordinate) else { return nil }
+        return remainingRouteDistanceMeters(fromIndex: nearestIndex)
     }
 
-    // نسبة التقدم من المنزل للمدرسة (٠ عند البيت ... ١ عند المدرسة) — nil لو ما وصلت قراءة GPS حقيقية
+    // نسبة التقدم على المسار (٠ عند أول نقطة ... ١ عند آخر نقطة) — nil لو ما وصلت قراءة GPS حقيقية
     var routeProgress: Double? {
         guard let remaining = remainingDistanceMeters else { return nil }
-        let total = GeoDistanceService().distanceInMeters(
-            from: TripPoint(time: Date(), lat: MockData.homeCoordinate.latitude, lng: MockData.homeCoordinate.longitude),
-            to: TripPoint(time: Date(), lat: MockData.schoolCoordinate.latitude, lng: MockData.schoolCoordinate.longitude))
+        let total = remainingRouteDistanceMeters(fromIndex: 0)
         guard total > 0 else { return nil }
         return min(max(1 - (remaining / total), 0), 1)   // كل ما قلّت المسافة المتبقية زاد التقدم
     }
 
-    // الوقت المتبقي بالدقائق من السرعة الحقيقية الحالية — nil لو الباص متوقف أو ما وصلت سرعة حقيقية
+    // الوقت المتبقي بالدقائق = المسافة المتبقية على المسار ÷ متوسط سرعة الحافلة الحقيقية من بيانات Geolife
+    // مصدره: Geolife — نستخدم المتوسط التاريخي بدل السرعة اللحظية عشان يضل يشتغل حتى لو الباص متوقف لحظيًا
     var etaMinutes: Int? {
-        guard let remaining = remainingDistanceMeters, let speed = trip.speedKmh, speed > 1 else { return nil }
-        let hours = (remaining / 1000) / speed
+        guard let remaining = remainingDistanceMeters, Config.Geolife.averageSpeedKmh > 0 else { return nil }
+        let hours = (remaining / 1000) / Config.Geolife.averageSpeedKmh
         return max(1, Int((hours * 60).rounded()))
     }
 
@@ -46,5 +44,32 @@ extension LiveTripViewModel {
     var etaArrivalTimeText: String? {
         guard let minutes = etaMinutes else { return nil }
         return Date().addingTimeInterval(Double(minutes) * 60).arabicShortTime
+    }
+
+    // الحافلة متأخرة: مرّت على بداية الرحلة الحالية مدة أطول من النسبة المئوية ٩٠ لمدة رحلات Geolife الحقيقية
+    // مصدره: Geolife — false لو الرحلة ما بدأت بعد (ما وصل elapsedTripMinutes)
+    var isBusDelayed: Bool {
+        guard let elapsed = trip.elapsedTripMinutes else { return false }
+        return elapsed > Config.Geolife.p90DurationMinutes
+    }
+
+    // MARK: - المسافة على المسار
+
+    // أقرب نقطة على المسار لإحداثية معيّنة (أقل مسافة خط مستقيم) — nil لو المسار فاضي
+    private func nearestRoutePointIndex(to coordinate: Coordinate) -> Int? {
+        guard !routePoints.isEmpty else { return nil }
+        let distanceService = GeoDistanceService()
+        let from = TripPoint(time: Date(), lat: coordinate.latitude, lng: coordinate.longitude)
+        let distances = routePoints.map { distanceService.distanceInMeters(from: from, to: $0) }
+        guard let minDistance = distances.min() else { return nil }
+        return distances.firstIndex(of: minDistance)
+    }
+
+    // مجموع مسافات القطع من نقطة معيّنة حتى نهاية المسار
+    private func remainingRouteDistanceMeters(fromIndex index: Int) -> Double {
+        guard routePoints.indices.contains(index), index < routePoints.count - 1 else { return 0 }
+        let distanceService = GeoDistanceService()
+        return zip(routePoints[index...], routePoints[(index + 1)...])
+            .reduce(0) { $0 + distanceService.distanceInMeters(from: $1.0, to: $1.1) }
     }
 }

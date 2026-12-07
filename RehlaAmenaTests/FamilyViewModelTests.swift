@@ -24,6 +24,7 @@ final class FamilyViewModelTests: XCTestCase {
                                     eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
                                     absenceRegistry: FirebaseAbsenceService(client: client, cursorStore: InMemoryCursorStore()),
                                     checkpointLog: FirebaseCheckpointService(client: client),
+                                    tripService: FirebaseTripService(client: client),
                                     alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore())),
                                     errorLogger: RecordingLogger())
         await viewModel.loadReferenceData()

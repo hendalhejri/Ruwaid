@@ -2,20 +2,38 @@ import SwiftUI
 
 // بطاقة موقع الباص في الرئيسية
 struct BusLocationCard: View {
+    @EnvironmentObject private var session: LiveTripViewModel   // الوقت المتبقي والمسافة الحقيقيين
+
+    // "يصل المدرسة بعد ٨ دقائق" أو "—" لو ما توفر وقت حقيقي (بدل رقم وهمي)
+    private var etaText: String {
+        guard let minutes = session.etaMinutes else { return "يصل المدرسة بعد —" }
+        return "يصل المدرسة بعد \(minutes.arabic) \(minutes == 1 ? "دقيقة" : "دقائق")"
+    }
+
+    // "٣٫٢ كم" أو "—" لو ما وصلت قراءة GPS حقيقية بعد
+    private var remainingDistanceText: String {
+        guard let meters = session.remainingDistanceMeters else { return "—" }
+        return String(format: "%.1f كم", meters / 1000)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("موقع الباص")
                     .font(.headline)
                 Spacer()
-                LiveBadge()
+                if session.isBusDelayed {
+                    DelayedBadge()
+                } else {
+                    LiveBadge()
+                }
             }
             routeStrip
             HStack {
-                Text("يصل المدرسة بعد ٨ دقائق")
+                Text(etaText)
                     .font(.subheadline.bold())
                 Spacer()
-                Text("٣٫٢ كم")
+                Text(remainingDistanceText)
                     .font(.subheadline)
                     .foregroundStyle(Color.textSecondary)
             }

@@ -5,16 +5,22 @@ import Foundation                                      // Date
 protocol DerivedAlertWriting {
     func writeDueAlerts(passes: [IdentifiedCheckpointPass], events: [IdentifiedTripEvent],
                         studentIds: Set<String>, studentBus: [String: String], now: Date) async throws
+    func writeApproachAlerts(busCoordinate: Coordinate, busId: String, stops: [String: Stop],
+                             studentStops: [String: String], studentBus: [String: String],
+                             existingEventIds: Set<String>, now: Date) async throws
 }
 
 struct DerivedAlertWriter: DerivedAlertWriting {
     private let publisher: TripEventPublishing         // /events
     private let policy: CheckpointAlertPolicy          // المهل
+    private let proximityPolicy: ProximityAlertPolicy  // اقتراب الحافلة من محطة
     private let resolver = StudentLocationResolver()   // المكان من المرور
 
-    init(publisher: TripEventPublishing, policy: CheckpointAlertPolicy = CheckpointAlertPolicy()) {
+    init(publisher: TripEventPublishing, policy: CheckpointAlertPolicy = CheckpointAlertPolicy(),
+         proximityPolicy: ProximityAlertPolicy = ProximityAlertPolicy()) {
         self.publisher = publisher
         self.policy = policy
+        self.proximityPolicy = proximityPolicy
     }
 
     func writeDueAlerts(passes: [IdentifiedCheckpointPass], events: [IdentifiedTripEvent],
@@ -30,6 +36,17 @@ struct DerivedAlertWriter: DerivedAlertWriting {
             if let resolved = alert.resolvesEventId {
                 try await publisher.resolve(eventId: resolved)   // التنبيه القديم: تم الحل
             }
+        }
+    }
+
+    func writeApproachAlerts(busCoordinate: Coordinate, busId: String, stops: [String: Stop],
+                             studentStops: [String: String], studentBus: [String: String],
+                             existingEventIds: Set<String>, now: Date) async throws {
+        let due = proximityPolicy.busApproachingAlerts(busCoordinate: busCoordinate, busId: busId, stops: stops,
+                                                       studentStops: studentStops, studentBus: studentBus,
+                                                       day: DayFormatter.today, existingEventIds: existingEventIds)
+        for alert in due {
+            _ = try await publisher.createDerived(alert)   // false = جهاز ثاني كتبه — عادي
         }
     }
 }

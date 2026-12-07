@@ -13,6 +13,7 @@ final class FamilyViewModel: ObservableObject {
     @Published private(set) var absences: [IdentifiedAbsence] = []     // بلاغات غياب أطفاله
     @Published private(set) var schoolNames: [String: String] = [:]    // schoolId → اسم المدرسة
     @Published private(set) var stopNames: [String: String] = [:]      // stopId → اسم الحي
+    @Published private(set) var stops: [String: Stop] = [:]            // stopId → المحطة (لتنبيه اقتراب الحافلة)
     @Published private(set) var buses: [String: BusProfile] = [:]      // busId → الحافلة (للوحة وقائد المركبة)
     @Published private(set) var leader: DriverProfile?                 // قائد مركبة الطفل الأول اليوم (أساسي أو بديل)
 
@@ -26,7 +27,8 @@ final class FamilyViewModel: ObservableObject {
     private let eventFeed: TripEventFeed               // /events (للعرض فقط، ما يحرّك مؤشر التنبيهات)
     private let absenceRegistry: AbsenceRegistry       // /absences
     private let checkpointLog: CheckpointLog           // /checkpoints
-    private let alertWriter: DerivedAlertWriting       // يكتب "نزل وما دخل" والتصعيد لو حان وقتها
+    private let tripService: TripRemoteService         // موقع الباص الحالي (لتنبيه اقتراب الحافلة بس)
+    private let alertWriter: DerivedAlertWriting       // يكتب "نزل وما دخل" والتصعيد واقتراب الحافلة لو حان وقتها
     private let errorLogger: ErrorLogging              // الأخطاء للـ console فقط
 
     convenience init() {
@@ -39,6 +41,7 @@ final class FamilyViewModel: ObservableObject {
                   eventFeed: FirebaseEventService(),
                   absenceRegistry: FirebaseAbsenceService(),
                   checkpointLog: FirebaseCheckpointService(),
+                  tripService: FirebaseTripService(),
                   alertWriter: DerivedAlertWriter(publisher: FirebaseEventService()),
                   errorLogger: ConsoleErrorLogger())
     }
@@ -52,6 +55,7 @@ final class FamilyViewModel: ObservableObject {
          eventFeed: TripEventFeed,
          absenceRegistry: AbsenceRegistry,
          checkpointLog: CheckpointLog,
+         tripService: TripRemoteService,
          alertWriter: DerivedAlertWriting,
          errorLogger: ErrorLogging) {
         self.parentId = parentId
@@ -63,6 +67,7 @@ final class FamilyViewModel: ObservableObject {
         self.eventFeed = eventFeed
         self.absenceRegistry = absenceRegistry
         self.checkpointLog = checkpointLog
+        self.tripService = tripService
         self.alertWriter = alertWriter
         self.errorLogger = errorLogger
     }
@@ -85,6 +90,7 @@ final class FamilyViewModel: ObservableObject {
         await refreshPasses()
         await refreshEvents()
         await refreshAbsences()
+        await writeApproachAlertsIfPossible()
     }
 
     private func waitForNextRefresh() async -> Bool {
@@ -100,7 +106,10 @@ final class FamilyViewModel: ObservableObject {
 
     func loadReferenceData() async {
         await perform("بيانات ولي الأمر") { self.parent = try await self.parentDirectory.parent(withId: self.parentId) }
-        await perform("أسماء المحطات") { self.stopNames = try await self.placesDirectory.stopNames() }
+        await perform("أسماء المحطات") {
+            self.stops = try await self.placesDirectory.stops()
+            self.stopNames = self.stops.compactMapValues(\.name)
+        }
         await perform("الحافلات") { self.buses = try await self.driverDirectory.allBuses() }
     }
 
@@ -151,6 +160,23 @@ final class FamilyViewModel: ObservableObject {
 
     private var childBuses: [String: String] {
         Dictionary(uniqueKeysWithValues: children.map { ($0.id, $0.profile.busId) })
+    }
+
+    private var childStops: [String: String] {
+        Dictionary(uniqueKeysWithValues: children.map { ($0.id, $0.profile.stopId) })
+    }
+
+    // تنبيه "الحافلة قريبة": نقرأ موقع الباص الحالي ونقارنه بمحطات أطفالي — بدون خادم يحسبها
+    private func writeApproachAlertsIfPossible() async {
+        await perform("اقتراب الحافلة") {
+            guard let busId = self.children.first?.profile.busId else { return }
+            let trip = try await self.tripService.fetchTrip()
+            guard let lat = trip.lat, let lng = trip.lng else { return }
+            try await self.alertWriter.writeApproachAlerts(
+                busCoordinate: Coordinate(latitude: lat, longitude: lng), busId: busId, stops: self.stops,
+                studentStops: self.childStops, studentBus: self.childBuses,
+                existingEventIds: Set(self.events.map(\.id)), now: Date())
+        }
     }
 
     private func refreshAbsences() async {

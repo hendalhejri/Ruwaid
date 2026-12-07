@@ -11,17 +11,23 @@ final class LiveTripViewModel: ObservableObject {
 
     private let tripService: TripRemoteService         // التواصل مع Firebase (protocol عشان نقدر نبدله)
     private let errorLogger: ErrorLogging              // وين نسجل الأخطاء
+    private let routeLoader: TripFileLoading           // مسار bus_1 الحقيقي (demo_bus_trip.csv) لحساب المسافة المتبقية "على المسار"
+
+    // نقاط المسار؛ نحمّلها مرة وحدة بس (الملف ثابت) — فاضية لو الملف ناقص بدل ما نكسر الشاشة
+    private(set) lazy var routePoints: [TripPoint] = (try? routeLoader.loadTripPoints()) ?? []
 
     // الـ Services تنمرر في init (Dependency Injection)
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
-        self.init(tripService: FirebaseTripService(), errorLogger: ConsoleErrorLogger())
+        self.init(tripService: FirebaseTripService(), errorLogger: ConsoleErrorLogger(), routeLoader: TripFileLoader())
     }
 
     init(tripService: TripRemoteService,
-         errorLogger: ErrorLogging) {
+         errorLogger: ErrorLogging,
+         routeLoader: TripFileLoading) {
         self.tripService = tripService
         self.errorLogger = errorLogger
+        self.routeLoader = routeLoader
     }
 
     // MARK: - التحديث الدوري

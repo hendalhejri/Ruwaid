@@ -13,6 +13,7 @@ final class BusModeViewModel: ObservableObject {
     private let tripService: TripRemoteService         // Firebase
     private let screenAwake: ScreenAwakeControlling    // منع إطفاء الشاشة
     private var lastSentAt: Date = .distantPast        // زمن بعيد بالماضي عشان أول موقع ينرسل فورًا
+    private var tripStartedAt: Date?                   // بداية الرحلة الحالية — لتنبيه "الحافلة متأخرة"
 
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
@@ -55,6 +56,7 @@ final class BusModeViewModel: ObservableObject {
         locationService.startUpdates()                 // إذن + بدء الـ GPS
         screenAwake.setKeepsScreenAwake(true)          // الشاشة ما تنطفي
         isRunning = true
+        tripStartedAt = Date()                         // بداية جديدة لحساب التأخير
         errorMessage = nil                             // نمسح أي خطأ قديم
     }
 
@@ -62,6 +64,7 @@ final class BusModeViewModel: ObservableObject {
         locationService.stopUpdates()                  // نوقف الـ GPS
         screenAwake.setKeepsScreenAwake(false)         // نرجّع الشاشة لوضعها
         isRunning = false
+        tripStartedAt = nil
     }
 
     // MARK: - استقبال المواقع
@@ -89,7 +92,8 @@ final class BusModeViewModel: ObservableObject {
                                         longitude: reading.longitude,
                                         speedKmh: reading.speedKmh,
                                         updatedAt: Date(),                         // وقت الإرسال
-                                        source: Config.BusMode.locationSource)     // "bus-gps"
+                                        source: Config.BusMode.locationSource,     // "bus-gps"
+                                        elapsedTripMinutes: tripStartedAt.map { Date().timeIntervalSince($0) / 60 } ?? 0)
         do {
             try await tripService.updateTripLocation(update)
             sentCount += 1                             // نجح

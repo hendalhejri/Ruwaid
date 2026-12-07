@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-12-07T23:16:26.392459+00:00",
+  "source": {
+    "dataset": "Microsoft Research Asia Geolife GPS Trajectories (v1.3)",
+    "url": "https://www.microsoft.com/en-us/download/details.aspx?id=52367",
+    "data_dir": "/Users/hendmuh/Downloads/Geolife Trajectories 1.3/Data"
+  },
+  "filters": {
+    "highway_speed_kmh_gt": 50.0,
+    "highway_distance_km_gt": 40.0,
+    "stop_speed_kmh_lt": 1.0,
+    "min_points": 50,
+    "min_duration_min": 20.0
+  },
+  "candidate_segment_count": 2853,
+  "excluded_highway_count": 66,
+  "excluded_insufficient_data_count": 1825,
+  "trip_count": 34,
+  "speed_kmh": {
+    "mean": 12.704209851720979,
+    "median": 10.935668103712038,
+    "stdev": 8.476097850202736
+  },
+  "duration_min": {
+    "mean": 109.825,
+    "median": 66.34166666666667,
+    "min": 22.7,
+    "max": 601.5333333333333,
+    "p90": 230.73666666666668
+  },
+  "stop_time_min": {
+    "mean": 54.285294117647055,
+    "median": 14.625
+  }
+}

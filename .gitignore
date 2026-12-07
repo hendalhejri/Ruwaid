@@ -4,3 +4,7 @@ build/
 xcuserdata/
 *.xcuserstate
 .DS_Store
+
+# مخرجات scripts/analyze_geolife.py: رحلات GPS خام من Geolife — ترخيص Microsoft MSR-LA يمنع إعادة التوزيع
+# (geolife_stats.json وحده يُحفظ ويُستخدم من التطبيق لأنه إحصاءات مجمّعة لا بيانات GPS خام)
+/scripts/data/

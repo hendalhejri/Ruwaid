@@ -137,7 +137,8 @@ final class TripReplayViewModel: ObservableObject {
                                         longitude: point.lng,
                                         speedKmh: (speedKmh * factor).rounded() / factor,   // خانة عشرية وحدة
                                         updatedAt: Date(),                                   // الوقت الآن (مو وقت ٢٠٠٨)
-                                        source: Config.TripReplay.replaySource)              // "geolife-replay"
+                                        source: Config.TripReplay.replaySource,              // "geolife-replay"
+                                        elapsedTripMinutes: point.time.timeIntervalSince(points[0].time) / 60)   // مدة الرحلة الأصلية حتى هذي النقطة
         do {
             try await tripService.updateTripLocation(update)
             sentCount += 1

@@ -32,7 +32,8 @@ final class FirebaseTripService: TripRemoteService {
             TripField.lng: update.longitude,                                 // خط الطول
             TripField.speedKmh: update.speedKmh,                             // السرعة
             TripField.updatedAt: dateFormatter.string(from: update.updatedAt), // وقت الإرسال
-            TripField.source: update.source                                  // المصدر
+            TripField.source: update.source,                                 // المصدر
+            TripField.elapsedTripMinutes: update.elapsedTripMinutes          // لتنبيه "الحافلة متأخرة"
         ]
         try await client.send(body, to: Config.Firebase.tripPath, method: .patch)   // PATCH: ما يمسح باقي حقول الرحلة
     }

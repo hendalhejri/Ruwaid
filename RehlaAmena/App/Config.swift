@@ -15,7 +15,7 @@ enum Config {
         static let driversPath = "/data/drivers"       // بيانات السائقين: /data/drivers/{driverId}.json
         static let busesPath = "/data/buses"           // بيانات الحافلات: /data/buses/{busId}.json
         static let parentsPath = "/data/parents"       // بيانات أولياء الأمور: /data/parents/{parentId}.json
-        static let stopsPath = "/data/stops"           // نقاط التوقف: /data/stops/{stopId} فيها name
+        static let stopsPath = "/data/stops"           // نقاط التوقف: /data/stops/{stopId} فيها name, lat, lng
         static let schoolsPath = "/data/schools"       // المدارس: /data/schools/{schoolId} فيها name
         static let checkpointsPath = "/checkpoints.json"   // مرور الطلاب عند نقاط التفتيش
         static let busStatePath = "/busState"          // حالة الحافلة الحية: /busState/{busId}.json (وزن المقاعد)
@@ -137,6 +137,25 @@ enum Config {
         static let phoneCallScheme = "tel:"                // يفتح الاتصال
         static let smsScheme = "sms:"                      // يفتح الرسائل
     }
+
+    // إحصاءات ٣٤ رحلة باص حقيقية من بيانات Geolife (مايكروسوفت) بعد استبعاد رحلات الطرق السريعة
+    // المصدر: scripts/analyze_geolife.py → Resources/geolife_stats.json (مفصّل في ARCHITECTURE.md § استخدام بيانات Kaggle)
+    // كل قيمة تُقرأ من الملف وقت التشغيل؛ الرقم بعد ?? قيمة احتياطية لو الملف ناقص (نفس رقم الملف الحالي)
+    enum Geolife {
+        // مصدره: Geolife — متوسط سرعة الحافلة الحقيقية (كم/س) — يُستخدم في حساب الوقت المتوقع للوصول (ETA)
+        static var averageSpeedKmh: Double { GeolifeStats.loaded?.speedKmh.mean ?? 12.70 }
+        // مصدره: Geolife — وسيط سرعة الحافلة (كم/س)
+        static var medianSpeedKmh: Double { GeolifeStats.loaded?.speedKmh.median ?? 10.94 }
+        // مصدره: Geolife — النسبة المئوية ٩٠ لمدة الرحلة بالدقائق؛ تجاوزها = تنبيه "الحافلة متأخرة"
+        static var p90DurationMinutes: Double { GeolifeStats.loaded?.durationMin.p90 ?? 230.74 }
+        // مصدره: Geolife — متوسط وقت توقف الحافلة أثناء الرحلة بالدقائق
+        static var averageStopTimeMinutes: Double { GeolifeStats.loaded?.stopTimeMin.mean ?? 54.29 }
+    }
+
+    // تنبيه اقتراب الحافلة من نقطة توقف الطالب — نصف قطر ثابت من متطلبات الميزة (مو مشتق من بيانات Geolife)
+    enum Proximity {
+        static let approachRadiusMeters: Double = 500
+    }
 }
 
 // أسماء حقول /trip في Firebase — نفس أسماء خصائص LiveTrip
@@ -146,6 +165,7 @@ enum TripField {
     static let speedKmh = "speedKmh"                       // السرعة كم/س
     static let updatedAt = "updatedAt"                     // وقت آخر تحديث ISO8601
     static let source = "source"                           // مصدر الموقع
+    static let elapsedTripMinutes = "elapsedTripMinutes"   // الوقت من بداية الرحلة بالدقائق
 }
 
 // أسماء حقول الحدث في /events/{eventId}

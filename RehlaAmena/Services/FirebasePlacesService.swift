@@ -2,6 +2,7 @@ import Foundation                                      // الأنواع الأ�
 
 // أسماء الأماكن: نقاط التوقف من /data/stops والمدارس من /data/schools
 protocol PlacesDirectory {
+    func stops() async throws -> [String: Stop]                          // stopId → المحطة (اسم + إحداثيات)
     func stopNames() async throws -> [String: String]                    // stopId → اسم الحي
     func schoolName(withId schoolId: String) async throws -> String?     // nil لو المدرسة مو موجودة
 }
@@ -17,9 +18,13 @@ final class FirebasePlacesService: PlacesDirectory {
         self.client = client
     }
 
+    func stops() async throws -> [String: Stop] {
+        let stops = try await client.get([String: Skippable<Stop>]?.self, path: FirebasePath.collection(Config.Firebase.stopsPath), query: [])
+        return (stops ?? [:]).compactMapValues(\.value)                  // نتجاوز المحطة الناقصة (مثل _info)
+    }
+
     func stopNames() async throws -> [String: String] {
-        let stops = try await client.get([String: Skippable<NamedPlace>]?.self, path: FirebasePath.collection(Config.Firebase.stopsPath), query: [])
-        return (stops ?? [:]).compactMapValues { $0.value?.name }        // نتجاوز المحطة الناقصة
+        try await stops().compactMapValues(\.name)
     }
 
     func schoolName(withId schoolId: String) async throws -> String? {
@@ -27,7 +32,7 @@ final class FirebasePlacesService: PlacesDirectory {
     }
 }
 
-// أي مكان له اسم (محطة أو مدرسة) — باقي الحقول (lat, lng...) ما نحتاجها هنا
+// أي مكان له اسم (مدرسة) — باقي الحقول (lat, lng...) ما نحتاجها هنا
 private struct NamedPlace: Decodable {
     let name: String
 }

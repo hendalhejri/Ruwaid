@@ -34,6 +34,12 @@ final class InMemoryCursorStore: EventCursorStoring {
     var lastSeenTimestamp: Double?                     // nil = أول تشغيل
 }
 
+// مسار رحلة ثابت بدل قراءة demo_bus_trip.csv من الحزمة
+struct FakeTripFileLoader: TripFileLoading {
+    let points: [TripPoint]
+    func loadTripPoints() throws -> [TripPoint] { points }
+}
+
 // تنبيهات وهمية: نسجّل اللي انرسل بدل ما يطلع على الشاشة
 @MainActor
 final class RecordingNotifier: NotificationSending {

@@ -58,6 +58,11 @@ struct SettingsView: View {
                 } label: {
                     Label("محاكاة الأحداث", systemImage: "bell.badge")
                 }
+                NavigationLink {
+                    TripReplayView()                           // رحلة GPS حقيقية من بيانات Geolife على /trip
+                } label: {
+                    Label("إعادة رحلة حقيقية", systemImage: "location.fill")
+                }
             }
             #endif
         }
