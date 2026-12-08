@@ -14,7 +14,7 @@ final class GeolifeFeatureTests: XCTestCase {
     private func makeViewModel() -> LiveTripViewModel {
         LiveTripViewModel(tripService: FirebaseTripService(client: FakeFirebaseClient()),
                           errorLogger: RecordingLogger(),
-                          routeLoader: FakeTripFileLoader(points: [Self.routeStart, Self.routeMiddle, Self.routeEnd]))
+                          routeLoader: { _ in FakeTripFileLoader(points: [Self.routeStart, Self.routeMiddle, Self.routeEnd]) })   // نفس المسار لكل اختيار
     }
 
     // MARK: - ETA على المسار

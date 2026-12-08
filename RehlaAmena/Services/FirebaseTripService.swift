@@ -33,7 +33,8 @@ final class FirebaseTripService: TripRemoteService {
             TripField.speedKmh: update.speedKmh,                             // السرعة
             TripField.updatedAt: dateFormatter.string(from: update.updatedAt), // وقت الإرسال
             TripField.source: update.source,                                 // المصدر
-            TripField.elapsedTripMinutes: update.elapsedTripMinutes          // لتنبيه "الحافلة متأخرة"
+            TripField.elapsedTripMinutes: update.elapsedTripMinutes,         // لتنبيه "الحافلة متأخرة"
+            TripField.routeId: update.routeId ?? NSNull()                    // المسار؛ null في PATCH يمسح مسار إعادة قديم
         ]
         try await client.send(body, to: Config.Firebase.tripPath, method: .patch)   // PATCH: ما يمسح باقي حقول الرحلة
     }

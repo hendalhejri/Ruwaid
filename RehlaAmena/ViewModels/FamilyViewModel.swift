@@ -172,10 +172,13 @@ final class FamilyViewModel: ObservableObject {
             guard let busId = self.children.first?.profile.busId else { return }
             let trip = try await self.tripService.fetchTrip()
             guard let lat = trip.lat, let lng = trip.lng else { return }
+            let route = ReplayRoute(routeId: trip.routeId)                     // المسار الشغّال (GeoLife لو ما فيه)
             try await self.alertWriter.writeApproachAlerts(
-                busCoordinate: Coordinate(latitude: lat, longitude: lng), busId: busId, stops: self.stops,
+                busCoordinate: Coordinate(latitude: lat, longitude: lng), busId: busId,
+                stops: route.applyingStopOverrides(to: self.stops),              // الرياض: محطة دانة على مساره
                 studentStops: self.childStops, studentBus: self.childBuses,
-                existingEventIds: Set(self.events.map(\.id)), now: Date())
+                existingEventIds: Set(self.events.map(\.id)),
+                eventKeySuffix: route.approachEventKeySuffix, now: Date())      // GeoLife بدون ذيل
         }
     }
 

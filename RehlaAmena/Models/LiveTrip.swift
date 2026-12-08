@@ -9,4 +9,5 @@ struct LiveTrip: Codable {
     var updatedAt: String?                             // وقت آخر موقع وصل (ISO8601)
     var source: String?                                // مصدر الموقع (باص حي أو رحلة معادة)
     var elapsedTripMinutes: Double?                    // الوقت من بداية الرحلة بالدقائق — لتنبيه "الحافلة متأخرة"
+    var routeId: String?                               // أي مسار إعادة شغّال (geolife / riyadh) — nil = GeoLife
 }

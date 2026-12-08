@@ -11,20 +11,30 @@ final class LiveTripViewModel: ObservableObject {
 
     private let tripService: TripRemoteService         // التواصل مع Firebase (protocol عشان نقدر نبدله)
     private let errorLogger: ErrorLogging              // وين نسجل الأخطاء
-    private let routeLoader: TripFileLoading           // مسار bus_1 الحقيقي (demo_bus_trip.csv) لحساب المسافة المتبقية "على المسار"
+    private let routeLoader: (ReplayRoute) -> TripFileLoading   // ملف كل مسار لحساب المسافة المتبقية "على المسار"
+    private var loadedRoutes: [ReplayRoute: [TripPoint]] = [:]  // كل مسار ينقرى مرة وحدة بس (الملفات ثابتة)
 
-    // نقاط المسار؛ نحمّلها مرة وحدة بس (الملف ثابت) — فاضية لو الملف ناقص بدل ما نكسر الشاشة
-    private(set) lazy var routePoints: [TripPoint] = (try? routeLoader.loadTripPoints()) ?? []
+    // المسار الشغّال من /trip/routeId (بدونه = GeoLife، مثل قبل)
+    var currentRoute: ReplayRoute { ReplayRoute(routeId: trip.routeId) }
+
+    // نقاط المسار الشغّال — فاضية لو الملف ناقص بدل ما نكسر الشاشة
+    var routePoints: [TripPoint] {
+        if let cached = loadedRoutes[currentRoute] { return cached }   // انقرى قبل
+        let points = (try? routeLoader(currentRoute).loadTripPoints()) ?? []
+        loadedRoutes[currentRoute] = points                            // نخزنه للمرات الجاية
+        return points
+    }
 
     // الـ Services تنمرر في init (Dependency Injection)
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
-        self.init(tripService: FirebaseTripService(), errorLogger: ConsoleErrorLogger(), routeLoader: TripFileLoader())
+        self.init(tripService: FirebaseTripService(), errorLogger: ConsoleErrorLogger(),
+                  routeLoader: { TripFileLoader(fileName: $0.fileName) })   // ملف المسار من داخل التطبيق
     }
 
     init(tripService: TripRemoteService,
          errorLogger: ErrorLogging,
-         routeLoader: TripFileLoading) {
+         routeLoader: @escaping (ReplayRoute) -> TripFileLoading) {
         self.tripService = tripService
         self.errorLogger = errorLogger
         self.routeLoader = routeLoader

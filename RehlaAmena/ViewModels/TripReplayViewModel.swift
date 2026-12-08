@@ -10,18 +10,22 @@ final class TripReplayViewModel: ObservableObject {
     @Published var speedMultiplier = Config.TripReplay.defaultSpeedMultiplier   // التسريع (يتغير من الـ Picker)
     @Published private(set) var sentCount = 0              // كم تحديث وصل Firebase
     @Published private(set) var errorMessage: String?      // آخر خطأ
+    @Published var selectedRoute = ReplayRoute.defaultRoute {   // المسار المختار (GeoLife افتراضيًا)
+        didSet { if selectedRoute != oldValue { loadTrip() } }  // تغيّر = نقرأ ملفه ونرجع لأول نقطة
+    }
 
-    private let fileLoader: TripFileLoading            // قراءة الملف
+    private let fileLoader: (ReplayRoute) -> TripFileLoading   // قارئ ملف كل مسار (الاختبارات تمرر نقاط وهمية)
     private let tripService: TripRemoteService         // Firebase
     private let distanceService: DistanceMeasuring     // حساب المسافة
     private var replayTask: Task<Void, Never>?         // نحفظ المهمة عشان نقدر نوقفها
 
     // التطبيق يستخدم الخدمات الحقيقية؛ الاختبارات تقدر تمرر نسخ وهمية للـ init اللي تحت
     convenience init() {
-        self.init(fileLoader: TripFileLoader(), tripService: FirebaseTripService(), distanceService: GeoDistanceService())
+        self.init(fileLoader: { TripFileLoader(fileName: $0.fileName) },   // ملف المسار المختار من داخل التطبيق
+                  tripService: FirebaseTripService(), distanceService: GeoDistanceService())
     }
 
-    init(fileLoader: TripFileLoading,
+    init(fileLoader: @escaping (ReplayRoute) -> TripFileLoading,
          tripService: TripRemoteService,
          distanceService: DistanceMeasuring) {
         self.fileLoader = fileLoader
@@ -41,13 +45,15 @@ final class TripReplayViewModel: ObservableObject {
     var toggleButtonTitle: String { isRunning ? "إيقاف" : "تشغيل الرحلة" }
     var canStart: Bool { !points.isEmpty }             // الزر يتعطل لو الملف ما انقرى
     var speedOptions: [Double] { Config.TripReplay.speedMultiplierOptions }
+    var routeOptions: [ReplayRoute] { ReplayRoute.allCases }   // GeoLife (بكين) ثم الرياض
+    var creditText: String { selectedRoute.credit }    // مصدر المسار المختار تحت العنوان
 
     // MARK: - التحكم
 
-    // يقرأ الملف ويرجع لبداية الرحلة
+    // يقرأ ملف المسار المختار ويرجع لبداية الرحلة
     func loadTrip() {
         do {
-            points = try fileLoader.loadTripPoints()
+            points = try fileLoader(selectedRoute).loadTripPoints()   // ملف المسار المختار
             currentIndex = 0
             errorMessage = nil
         } catch {
@@ -137,8 +143,9 @@ final class TripReplayViewModel: ObservableObject {
                                         longitude: point.lng,
                                         speedKmh: (speedKmh * factor).rounded() / factor,   // خانة عشرية وحدة
                                         updatedAt: Date(),                                   // الوقت الآن (مو وقت ٢٠٠٨)
-                                        source: Config.TripReplay.replaySource,              // "geolife-replay"
-                                        elapsedTripMinutes: point.time.timeIntervalSince(points[0].time) / 60)   // مدة الرحلة الأصلية حتى هذي النقطة
+                                        source: selectedRoute.source,                        // "geolife-replay" أو "riyadh-replay"
+                                        elapsedTripMinutes: point.time.timeIntervalSince(points[0].time) / 60,   // مدة الرحلة الأصلية حتى هذي النقطة
+                                        routeId: selectedRoute.rawValue)                     // جوال ولي الأمر يعرف المسار منه
         do {
             try await tripService.updateTripLocation(update)
             sentCount += 1

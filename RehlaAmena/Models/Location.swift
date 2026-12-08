@@ -29,4 +29,5 @@ struct TripLocationUpdate {
     let updatedAt: Date                                // وقت الإرسال
     let source: String                                 // مصدر الموقع
     let elapsedTripMinutes: Double                     // الوقت من بداية هذي الرحلة بالدقائق (لتنبيه "الحافلة متأخرة")
+    var routeId: String? = nil                         // مسار الإعادة (ReplayRoute) — nil للباص الحي = نمسح الحقل
 }

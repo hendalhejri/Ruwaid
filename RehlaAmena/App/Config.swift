@@ -64,6 +64,21 @@ enum Config {
         static let maximumStepDelay: TimeInterval = 5      // أكثر انتظار، عشان ما تعلق الرحلة لو فيه فجوة كبيرة
         static let replaySource = "geolife-replay"         // علامة إن هذي رحلة معادة مو باص حي
         static let speedRoundingFactor: Double = 10        // نقرّب السرعة لخانة عشرية وحدة
+        static let geolifeTitle = "رحلة باص حقيقية — GeoLife (بكين)"   // اختيار المسار الافتراضي
+        static let geolifeCredit = "بيانات Geolife — Microsoft Research" // مصدر المسار الافتراضي
+
+        // المسار الثاني: تسجيل GPS حقيقي بسيارة في الرياض (Resources/riyadh_trip.csv، ٤٩٥ نقطة، ~٩ دقايق، ~٤.٣ كم)
+        // للعرض بس: المسار يتبدّل، أما إحصائيات السرعة والتأخير (Config.Geolife) تبقى من رحلات GeoLife الـ ٣٤
+        enum Riyadh {
+            static let fileName = "riyadh_trip"                    // اسم الملف داخل التطبيق
+            static let replaySource = "riyadh-replay"              // قيمة /trip/source وقت هذا المسار
+            static let title = "مسار مسجّل في الرياض (سيارة)"      // نص الاختيار
+            static let credit = "تسجيل GPS حقيقي بسيارة في الرياض" // سطر المصدر
+            static let parentStopId = "stop_01"                    // محطة دانة (parent_01، bus_1) — في GeoLife عند ثلثين المسار
+            static let parentStopRouteFraction = 0.70              // مكانها على مسار الرياض: ٧٠٪ من طوله
+            static let parentStopLat = 24.786721                   // إحداثية نقطة الـ ٧٠٪ (محسوبة من الملف بالمسافة التراكمية)
+            static let parentStopLng = 46.708088                   // ويتأكد منها اختبار RiyadhRouteTests
+        }
     }
 
     // نقاط التفتيش والمهل
@@ -166,6 +181,7 @@ enum TripField {
     static let updatedAt = "updatedAt"                     // وقت آخر تحديث ISO8601
     static let source = "source"                           // مصدر الموقع
     static let elapsedTripMinutes = "elapsedTripMinutes"   // الوقت من بداية الرحلة بالدقائق
+    static let routeId = "routeId"                         // مسار الإعادة (geolife / riyadh) — يمسح لما يرسل باص حي
 }
 
 // أسماء حقول الحدث في /events/{eventId}

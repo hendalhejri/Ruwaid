@@ -7,7 +7,7 @@ protocol DerivedAlertWriting {
                         studentIds: Set<String>, studentBus: [String: String], now: Date) async throws
     func writeApproachAlerts(busCoordinate: Coordinate, busId: String, stops: [String: Stop],
                              studentStops: [String: String], studentBus: [String: String],
-                             existingEventIds: Set<String>, now: Date) async throws
+                             existingEventIds: Set<String>, eventKeySuffix: String, now: Date) async throws
 }
 
 struct DerivedAlertWriter: DerivedAlertWriting {
@@ -41,10 +41,11 @@ struct DerivedAlertWriter: DerivedAlertWriting {
 
     func writeApproachAlerts(busCoordinate: Coordinate, busId: String, stops: [String: Stop],
                              studentStops: [String: String], studentBus: [String: String],
-                             existingEventIds: Set<String>, now: Date) async throws {
+                             existingEventIds: Set<String>, eventKeySuffix: String = "", now: Date) async throws {
         let due = proximityPolicy.busApproachingAlerts(busCoordinate: busCoordinate, busId: busId, stops: stops,
                                                        studentStops: studentStops, studentBus: studentBus,
-                                                       day: DayFormatter.today, existingEventIds: existingEventIds)
+                                                       day: DayFormatter.today, existingEventIds: existingEventIds,
+                                                       eventKeySuffix: eventKeySuffix)   // مفتاح منفصل لمسار الرياض
         for alert in due {
             _ = try await publisher.createDerived(alert)   // false = جهاز ثاني كتبه — عادي
         }

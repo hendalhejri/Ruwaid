@@ -17,7 +17,7 @@ extension LiveTripViewModel {
         return Coordinate(latitude: latitude, longitude: longitude)
     }
 
-    // المسافة المتبقية من موقع الباص الحقيقي حتى نهاية مسار bus_1 الحقيقي (demo_bus_trip.csv) بالمتر
+    // المسافة المتبقية من موقع الباص الحقيقي حتى نهاية المسار الشغّال (GeoLife أو الرياض، حسب /trip/routeId) بالمتر
     // نلقى أقرب نقطة على المسار لموقع الباص، ونجمع المسافة من هناك لآخر نقطة (المدرسة) — nil لو ما وصلت GPS أو المسار فاضي
     var remainingDistanceMeters: Double? {
         guard let realBusCoordinate, let nearestIndex = nearestRoutePointIndex(to: realBusCoordinate) else { return nil }
