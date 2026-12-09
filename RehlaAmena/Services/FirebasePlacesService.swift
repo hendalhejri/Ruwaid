@@ -24,15 +24,18 @@ final class FirebasePlacesService: PlacesDirectory {
     }
 
     func stopNames() async throws -> [String: String] {
-        try await stops().compactMapValues(\.name)
+        try await stops().mapValues(\.displayName)                     // اسم الحي حسب اللغة (عربي أو nameEn)
     }
 
     func schoolName(withId schoolId: String) async throws -> String? {
-        try await client.get(NamedPlace?.self, path: FirebasePath.item(schoolId, in: Config.Firebase.schoolsPath), query: [])?.name
+        try await client.get(NamedPlace?.self, path: FirebasePath.item(schoolId, in: Config.Firebase.schoolsPath), query: [])?.displayName   // حسب اللغة
     }
 }
 
 // أي مكان له اسم (مدرسة) — باقي الحقول (lat, lng...) ما نحتاجها هنا
 private struct NamedPlace: Decodable {
     let name: String
+    let nameEn: String?                                // اسم المدرسة بالإنجليزي (اختياري)
+
+    var displayName: String { L10n.display(arabic: name, english: nameEn) }   // نفس دالة العرض الوحيدة
 }

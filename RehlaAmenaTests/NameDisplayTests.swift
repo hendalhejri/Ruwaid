@@ -134,4 +134,32 @@ final class NameDisplayTests: XCTestCase {
         XCTAssertEqual(TimeGreeting.text(for: "Nasser", at: date(hour: 9, calendar: calendar), calendar: calendar), "Good morning, Nasser")
         XCTAssertEqual(TimeGreeting.text(for: "Nasser", at: date(hour: 18, calendar: calendar), calendar: calendar), "Good evening, Nasser")
     }
+
+    // MARK: - المدارس ونقاط الركوب
+
+    func testSchoolAndStopNamesFollowLanguage() async throws {
+        let client = FakeFirebaseClient()
+        client.responses["/data/stops.json"] = #"{"_info": {"note": "ملاحظة"}, "stop_10": {"name": "حي الندى", "nameEn": "Al-Nada District", "lat": 39.99, "lng": 116.32}, "stop_03": {"name": "حي الملقا"}}"#
+        client.responses["/data/schools/school_1.json"] = #"{"name": "الابتدائية التجريبية الأولى", "nameEn": "First Model Primary School"}"#
+        let places = FirebasePlacesService(client: client)
+        use(.ar)
+        let arabicStops = try await places.stopNames()
+        XCTAssertEqual(arabicStops["stop_10"], "حي الندى")
+        let arabicSchool = try await places.schoolName(withId: "school_1")
+        XCTAssertEqual(arabicSchool, "الابتدائية التجريبية الأولى")
+        use(.en)
+        let englishStops = try await places.stopNames()
+        XCTAssertEqual(englishStops["stop_10"], "Al-Nada District")
+        XCTAssertEqual(englishStops["stop_03"], "حي الملقا", "بدون nameEn = العربي")
+        let englishSchool = try await places.schoolName(withId: "school_1")
+        XCTAssertEqual(englishSchool, "First Model Primary School")
+    }
+
+    // نقل محطة دانة على مسار الرياض يحافظ على اسمها الإنجليزي
+    func testRiyadhStopOverrideKeepsEnglishName() {
+        use(.en)
+        let stops = ["stop_01": Stop(name: "حي الياسمين", lat: 40.0, lng: 116.39, nameEn: "Al-Yasmin District")]
+        XCTAssertEqual(ReplayRoute.riyadhCar.applyingStopOverrides(to: stops)["stop_01"]?.displayName, "Al-Yasmin District")
+    }
 }
+

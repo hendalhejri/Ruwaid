@@ -108,7 +108,7 @@ final class FamilyViewModel: ObservableObject {
         await perform("بيانات ولي الأمر") { self.parent = try await self.parentDirectory.parent(withId: self.parentId) }
         await perform("أسماء المحطات") {
             self.stops = try await self.placesDirectory.stops()
-            self.stopNames = self.stops.compactMapValues(\.name)
+            self.stopNames = self.stops.mapValues(\.displayName)   // اسم الحي حسب اللغة
         }
         await perform("الحافلات") { self.buses = try await self.driverDirectory.allBuses() }
     }

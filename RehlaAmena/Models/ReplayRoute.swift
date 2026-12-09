@@ -71,7 +71,8 @@ enum ReplayRoute: String, CaseIterable, Identifiable {
         var result = stops                                                 // نسخة؛ ما نغيّر الأصل
         for (stopId, coordinate) in stopOverrides {
             result[stopId] = Stop(name: stops[stopId]?.name ?? stopId,      // نفس اسم الحي
-                                  lat: coordinate.latitude, lng: coordinate.longitude)
+                                  lat: coordinate.latitude, lng: coordinate.longitude,
+                                  nameEn: stops[stopId]?.nameEn)            // ونفس اسمه الإنجليزي
         }
         return result
     }
