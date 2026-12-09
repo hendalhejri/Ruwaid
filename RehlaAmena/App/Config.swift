@@ -67,6 +67,8 @@ enum Config {
         static let geolifeTitle = "رحلة باص حقيقية — GeoLife (بكين)"   // اختيار المسار الافتراضي
         static let geolifeCredit = "بيانات Geolife — Microsoft Research" // مصدر المسار الافتراضي
 
+        static let defaultSelectedRouteId = "riyadh"         // المسار المختار أول ما تنفتح شاشة الإعادة (الرياض)
+
         // المسار الثاني: تسجيل GPS حقيقي بسيارة في الرياض (Resources/riyadh_trip.csv، ٤٩٥ نقطة، ~٩ دقايق، ~٤.٣ كم)
         // للعرض بس: المسار يتبدّل، أما إحصائيات السرعة والتأخير (Config.Geolife) تبقى من رحلات GeoLife الـ ٣٤
         enum Riyadh {

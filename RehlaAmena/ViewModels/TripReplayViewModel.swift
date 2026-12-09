@@ -10,7 +10,7 @@ final class TripReplayViewModel: ObservableObject {
     @Published var speedMultiplier = Config.TripReplay.defaultSpeedMultiplier   // التسريع (يتغير من الـ Picker)
     @Published private(set) var sentCount = 0              // كم تحديث وصل Firebase
     @Published private(set) var errorMessage: String?      // آخر خطأ
-    @Published var selectedRoute = ReplayRoute.defaultRoute {   // المسار المختار (GeoLife افتراضيًا)
+    @Published var selectedRoute = ReplayRoute.defaultSelection {   // المسار المختار (الرياض افتراضيًا)
         didSet { if selectedRoute != oldValue { loadTrip() } }  // تغيّر = نقرأ ملفه ونرجع لأول نقطة
     }
 

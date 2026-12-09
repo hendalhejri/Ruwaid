@@ -7,6 +7,7 @@ enum ReplayRoute: String, CaseIterable, Identifiable {
     case riyadhCar = "riyadh"                          // مسار مسجّل بسيارة في الرياض
 
     static let defaultRoute: ReplayRoute = .geolifeBeijing   // لو /trip ما فيه routeId (باص حي أو بيانات قديمة) نرجع لـ GeoLife
+    static let defaultSelection = ReplayRoute(routeId: Config.TripReplay.defaultSelectedRouteId)   // اختيار الشاشة الافتراضي: الرياض
 
     var id: String { rawValue }                        // للـ ForEach في الـ Picker
 

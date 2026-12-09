@@ -19,7 +19,7 @@ struct TripReplayView: View {
             Text(viewModel.creditText)                       // مصدر المسار المختار
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            routePicker                                      // اختيار المسار (GeoLife افتراضيًا)
+            routePicker                                      // اختيار المسار (الرياض افتراضيًا)
             ProgressView(value: viewModel.progress)
             Text(viewModel.positionText)
                 .font(.system(.body, design: .monospaced))

@@ -59,7 +59,7 @@ struct SettingsView: View {
                     Label("محاكاة الأحداث", systemImage: "bell.badge")
                 }
                 NavigationLink {
-                    TripReplayView()                           // رحلة GPS حقيقية من بيانات Geolife على /trip
+                    TripReplayView()                           // يعيد مسار GPS حقيقي (الرياض افتراضيًا، أو GeoLife) ويكتبه في /trip
                 } label: {
                     Label("إعادة رحلة حقيقية", systemImage: "location.fill")
                 }

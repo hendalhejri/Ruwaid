@@ -25,6 +25,7 @@ final class RiyadhRouteTests: XCTestCase {
         XCTAssertEqual(ReplayRoute(routeId: nil), .geolifeBeijing, "باص حي أو بيانات قديمة بدون routeId = GeoLife")
         XCTAssertEqual(ReplayRoute(routeId: "riyadh"), .riyadhCar)
         XCTAssertEqual(ReplayRoute(routeId: "unknown"), .geolifeBeijing, "قيمة غريبة ما تكسر الحساب")
+        XCTAssertEqual(ReplayRoute.defaultSelection, .riyadhCar, "الشاشة تبدأ بالرياض، أما الرجوع بدون routeId يبقى GeoLife")
     }
 
     // MARK: - شاشة الإعادة
@@ -34,24 +35,25 @@ final class RiyadhRouteTests: XCTestCase {
                             distanceService: GeoDistanceService())
     }
 
-    func testReplayDefaultsToGeolifeAndSwitchingLoadsRiyadh() {
+    func testReplayDefaultsToRiyadhAndSwitchingLoadsGeolife() {
         let viewModel = makeReplay(client: FakeFirebaseClient())
         viewModel.loadTrip()
-        XCTAssertEqual(viewModel.selectedRoute, .geolifeBeijing, "GeoLife هو الافتراضي")
-        XCTAssertEqual(viewModel.points.map(\.lat), Self.beijing.map(\.lat))
+        XCTAssertEqual(viewModel.selectedRoute, .riyadhCar, "الرياض هو الاختيار الافتراضي في الشاشة")
+        XCTAssertEqual(viewModel.points.map(\.lat), Self.riyadh.map(\.lat))
         XCTAssertEqual(viewModel.routeOptions.map(\.title), ["رحلة باص حقيقية — GeoLife (بكين)", "مسار مسجّل في الرياض (سيارة)"])
-        XCTAssertEqual(viewModel.creditText, "بيانات Geolife — Microsoft Research")
-
-        viewModel.selectedRoute = .riyadhCar                                     // المستخدم اختار الرياض
-        XCTAssertEqual(viewModel.points.map(\.lat), Self.riyadh.map(\.lat), "يقرأ ملف الرياض فورًا")
-        XCTAssertEqual(viewModel.currentIndex, 0, "يرجع لأول نقطة")
         XCTAssertEqual(viewModel.creditText, "تسجيل GPS حقيقي بسيارة في الرياض")
+
+        viewModel.selectedRoute = .geolifeBeijing                                // المستخدم اختار GeoLife
+        XCTAssertEqual(viewModel.points.map(\.lat), Self.beijing.map(\.lat), "يقرأ ملف GeoLife فورًا")
+        XCTAssertEqual(viewModel.currentIndex, 0, "يرجع لأول نقطة")
+        XCTAssertEqual(viewModel.creditText, "بيانات Geolife — Microsoft Research")
     }
 
     func testReplaySendsSelectedRouteToTrip() async throws {
         let client = FakeFirebaseClient()
         let viewModel = makeReplay(client: client)
-        viewModel.selectedRoute = .riyadhCar
+        viewModel.loadTrip()                                                     // مثل onAppear في الشاشة (الرياض افتراضيًا)
+        XCTAssertEqual(viewModel.selectedRoute, .riyadhCar)
         viewModel.speedMultiplier = 20                                           // أسرع شي عشان يخلص الاختبار بسرعة
         viewModel.start()
         for _ in 0..<100 where viewModel.isRunning { try await Task.sleep(for: .milliseconds(20)) }   // ننتظر نهاية الإعادة
