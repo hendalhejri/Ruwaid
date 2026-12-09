@@ -23,7 +23,7 @@ struct BusCard: View {
             HStack {
                 Label("\(bus.onBoard.arabic) من \(bus.total.arabic) طالب", systemImage: "person.2.fill")
                 Spacer()
-                Text(bus.hasArrived ? "وصل المدرسة" : "الوصول \(bus.eta)")
+                Text(bus.hasArrived ? L10n.tr("وصل المدرسة") : L10n.tr("الوصول \(bus.eta)"))   // مترجم حسب لغة التطبيق
                     .foregroundStyle(bus.hasArrived ? Color.safe : Color.textSecondary)
             }
             .font(.caption)

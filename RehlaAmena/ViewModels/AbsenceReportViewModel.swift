@@ -47,7 +47,7 @@ final class AbsenceReportViewModel: ObservableObject {
         guard let child = selectedChild(from: family.childCards) else { return }
         Task {
             await family.reportAbsence(childId: child.id, tripName: selectedTrip, reason: reason, date: selectedDate)
-            confirmationMessage = "أبلغنا المدرسة وقائد المركبة بغياب \(child.name)"
+            confirmationMessage = L10n.tr("أبلغنا المدرسة وقائد المركبة بغياب \(child.name)")   // مترجم حسب لغة التطبيق
             isShowingConfirmation = true                   // نفس السلوك القديم: يظهر التأكيد بعد المحاولة
         }
     }

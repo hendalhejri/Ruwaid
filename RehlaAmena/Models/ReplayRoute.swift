@@ -35,16 +35,16 @@ enum ReplayRoute: String, CaseIterable, Identifiable {
     // نص الاختيار في شاشة الإعادة
     var title: String {
         switch self {
-        case .geolifeBeijing: Config.TripReplay.geolifeTitle               // "رحلة باص حقيقية — GeoLife (بكين)"
-        case .riyadhCar: Config.TripReplay.Riyadh.title                    // "مسار مسجّل في الرياض (سيارة)"
+        case .geolifeBeijing: L10n.tr(key: Config.TripReplay.geolifeTitle)               // "رحلة باص حقيقية — GeoLife (بكين)"
+        case .riyadhCar: L10n.tr(key: Config.TripReplay.Riyadh.title)                    // "مسار مسجّل في الرياض (سيارة)"
         }
     }
 
     // سطر المصدر تحت عنوان الشاشة
     var credit: String {
         switch self {
-        case .geolifeBeijing: Config.TripReplay.geolifeCredit              // "بيانات Geolife — Microsoft Research"
-        case .riyadhCar: Config.TripReplay.Riyadh.credit                   // تسجيل GPS حقيقي بسيارة
+        case .geolifeBeijing: L10n.tr(key: Config.TripReplay.geolifeCredit)              // "بيانات Geolife — Microsoft Research"
+        case .riyadhCar: L10n.tr(key: Config.TripReplay.Riyadh.credit)                   // تسجيل GPS حقيقي بسيارة
         }
     }
 

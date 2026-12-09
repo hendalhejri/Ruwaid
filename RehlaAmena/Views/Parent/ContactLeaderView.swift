@@ -72,7 +72,7 @@ private struct ContactButtonLabel: View {
     let background: Color
 
     var body: some View {
-        Label(title, systemImage: icon)
+        Label(LocalizedStringKey(title), systemImage: icon)   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
             .font(.headline)
             .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: 56)

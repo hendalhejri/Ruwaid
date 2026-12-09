@@ -10,14 +10,14 @@ struct MapScreen: View {
         Map {
             MapPolyline(coordinates: [MockData.homeCoordinate.mapPoint, session.busCoordinate.mapPoint, MockData.schoolCoordinate.mapPoint])
                 .stroke(Color.brandPrimary, lineWidth: 6)
-            Annotation("المنزل", coordinate: MockData.homeCoordinate.mapPoint) {
+            Annotation(L10n.tr("المنزل"), coordinate: MockData.homeCoordinate.mapPoint) {   // اسم الدبوس مترجم (MapKit ما يترجم تلقائيًا)
                 IconCircle(systemName: "house.fill", color: .brandPrimary, background: .busYellow, size: 36)
             }
-            Annotation("الباص", coordinate: session.busCoordinate.mapPoint) {
+            Annotation(L10n.tr("الباص"), coordinate: session.busCoordinate.mapPoint) {   // اسم الدبوس مترجم (MapKit ما يترجم تلقائيًا)
                 IconCircle(systemName: "bus.fill", color: .white, background: .warning, size: 44)
                     .overlay { Circle().strokeBorder(.white, lineWidth: 3) }
             }
-            Annotation("المدرسة", coordinate: MockData.schoolCoordinate.mapPoint) {
+            Annotation(L10n.tr("المدرسة"), coordinate: MockData.schoolCoordinate.mapPoint) {   // اسم الدبوس مترجم (MapKit ما يترجم تلقائيًا)
                 IconCircle(systemName: "graduationcap.fill", color: .white, background: .brandPrimary, size: 40)
             }
         }
@@ -57,7 +57,7 @@ struct TripSheet: View {
 
     // "٨ دقائق" أو "—" لو ما توفر وقت حقيقي (بدل رقم وهمي)
     private var remainingText: String {
-        etaMinutes.map { "\($0.arabic) \($0 == 1 ? "دقيقة" : "دقائق")" } ?? "—"
+        etaMinutes.map { $0 == 1 ? L10n.tr("\($0.arabic) دقيقة") : L10n.tr("\($0.arabic) دقائق") } ?? "—"   // نفس الجملة العربية، وتنترجم كاملة
     }
 
     var body: some View {

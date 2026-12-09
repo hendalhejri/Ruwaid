@@ -39,11 +39,7 @@ struct SettingsView: View {
             }
             .tint(.safe)
             Section("عام") {
-                LabeledContent {
-                    Text("العربية")
-                } label: {
-                    Label("اللغة", systemImage: "globe")
-                }
+                LanguagePickerRow()                            // "اللغة / Language": العربية أو English (بدل الصف الثابت "العربية")
                 Label("المساعدة والدعم", systemImage: "questionmark.circle")
                 Button(role: .destructive, action: onLogout) {
                     Label("تسجيل الخروج", systemImage: "power")

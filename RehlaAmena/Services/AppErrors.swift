@@ -12,15 +12,15 @@ enum TripServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            "رابط Firebase غير مضبوط في Config"
+            L10n.tr("رابط Firebase غير مضبوط في Config")   // مترجم حسب لغة التطبيق
         case .encodingFailed:
-            "تعذّر تجهيز البيانات للإرسال"
+            L10n.tr("تعذّر تجهيز البيانات للإرسال")   // مترجم حسب لغة التطبيق
         case .requestFailed(let underlying):
             underlying.localizedDescription                        // رسالة النظام بلغة الجهاز (مثل: لا يوجد اتصال)
         case .unexpectedStatus(let code):
-            "Firebase رد بـ \(code) — تأكدي من الرابط وقواعد القراءة/الكتابة"
+            L10n.tr("Firebase رد بـ \(code) — تأكدي من الرابط وقواعد القراءة/الكتابة")   // مترجم حسب لغة التطبيق
         case .decodingFailed:
-            "تعذّر قراءة بيانات الرحلة من Firebase"
+            L10n.tr("تعذّر قراءة بيانات الرحلة من Firebase")   // مترجم حسب لغة التطبيق
         }
     }
 }
@@ -46,11 +46,11 @@ enum TripFileError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .fileNotFound(let fileName):
-            "ما لقيت \(fileName).\(Config.TripReplay.fileExtension) — تأكدي إنه مضاف للـ Target"
+            L10n.tr("ما لقيت \(fileName).\(Config.TripReplay.fileExtension) — تأكدي إنه مضاف للـ Target")   // مترجم حسب لغة التطبيق
         case .unreadable(let fileName):
-            "ما قدرت أقرأ \(fileName).\(Config.TripReplay.fileExtension)"
+            L10n.tr("ما قدرت أقرأ \(fileName).\(Config.TripReplay.fileExtension)")   // مترجم حسب لغة التطبيق
         case .emptyOrInvalid:
-            "الملف فاضي أو صيغته غلط"
+            L10n.tr("الملف فاضي أو صيغته غلط")   // مترجم حسب لغة التطبيق
         }
     }
 }
@@ -64,11 +64,11 @@ enum NotificationServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .authorizationFailed(let underlying):
-            "تعذّر طلب إذن التنبيهات: \(underlying.localizedDescription)"
+            L10n.tr("تعذّر طلب إذن التنبيهات: \(underlying.localizedDescription)")   // مترجم حسب لغة التطبيق
         case .deliveryFailed(let underlying):
-            "تعذّر عرض التنبيه: \(underlying.localizedDescription)"
+            L10n.tr("تعذّر عرض التنبيه: \(underlying.localizedDescription)")   // مترجم حسب لغة التطبيق
         case .permissionDenied:
-            "التنبيهات مقفلة — فعّليها من إعدادات الجوال ← التطبيق ← التنبيهات"
+            L10n.tr("التنبيهات مقفلة — فعّليها من إعدادات الجوال ← التطبيق ← التنبيهات")   // مترجم حسب لغة التطبيق
         }
     }
 }
@@ -80,7 +80,7 @@ enum DriverSessionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .driverNotFound(let code):
-            "ما لقينا سائق بالرمز \(code)"
+            L10n.tr("ما لقينا سائق بالرمز \(code)")   // مترجم حسب لغة التطبيق
         }
     }
 }

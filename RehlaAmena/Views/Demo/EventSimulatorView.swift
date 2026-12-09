@@ -157,7 +157,7 @@ private struct ScenarioButton: View {
                 IconCircle(systemName: icon,
                            color: isUrgent ? .danger : .brandPrimary,
                            background: isUrgent ? .dangerLight : .brandLight)
-                Text(title)
+                Text(LocalizedStringKey(title))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                     .font(.subheadline.bold())
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.leading)

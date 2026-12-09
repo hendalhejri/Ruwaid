@@ -22,20 +22,26 @@ extension FamilyViewModel {
         return Child(id: child.id,
                      name: profile.name,
                      initial: String(profile.name.prefix(1)),                          // الحرف الأول
-                     grade: "\(Self.gradeName(profile.grade)) الابتدائي",              // "الصف الثاني الابتدائي"
+                     grade: L10n.tr("\(Self.gradeName(profile.grade)) الابتدائي"),              // "الصف الثاني الابتدائي"
                      shortGrade: Self.gradeName(profile.grade),                        // "الصف الثاني"
                      school: profile.schoolId.flatMap { schoolNames[$0] } ?? "",
                      bus: buses[profile.busId]?.plate ?? profile.busId,                // لوحة الحافلة
-                     card: profile.tagId.map { "مفعّلة · \($0)" } ?? "غير مسجّلة",     // بطاقة UHF
+                     card: profile.tagId.map { L10n.tr("مفعّلة · \($0)") } ?? L10n.tr("غير مسجّلة"),     // بطاقة UHF
                      pickup: stopNames[profile.stopId] ?? "")                          // اسم الحي
     }
 
     // رقم الصف → اسمه: 2 → "الصف الثاني" (ولو كان نص نعرضه كما هو)
     static func gradeName(_ grade: String?) -> String {
-        let names = ["الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"]
-        guard let grade else { return "" }
-        guard let number = Int(grade), names.indices.contains(number - 1) else { return "الصف \(grade)" }
-        return "الصف \(names[number - 1])"
+        guard grade != nil else { return "" }                                  // ما فيه صف = فاضي (نفس القديم)
+        return L10n.tr("الصف \(gradeOrdinal(grade))")                          // "الصف الثاني" / "Grade 2"
+    }
+
+    // رتبة الصف بدون كلمة "الصف": 2 → "الثاني" (لوحة المدرسة) — بدل ما نشيل "الصف " من النص، عشان تشتغل بالإنجليزي
+    static func gradeOrdinal(_ grade: String?) -> String {
+        let names = [L10n.tr("الأول"), L10n.tr("الثاني"), L10n.tr("الثالث"), L10n.tr("الرابع"), L10n.tr("الخامس"), L10n.tr("السادس")]   // مترجم حسب لغة التطبيق
+        guard let grade else { return "" }                                     // ما فيه صف
+        guard let number = Int(grade), names.indices.contains(number - 1) else { return grade }   // نص غير رقمي يظهر كما هو
+        return names[number - 1]                                               // "الثاني" / "2"
     }
 
     // MARK: - المكان والخط الزمني (من /checkpoints)
@@ -55,7 +61,7 @@ extension FamilyViewModel {
 
     // "رحلة الذهاب" أو "رحلة العودة" فوق بطاقة الطفل — العودة تبدأ لما يطلع من المدرسة
     func legTitle(ofChild id: String) -> String {
-        timeline(ofChild: id).isOnReturnLeg ? "رحلة العودة" : "رحلة الذهاب"
+        timeline(ofChild: id).isOnReturnLeg ? L10n.tr("رحلة العودة") : L10n.tr("رحلة الذهاب")   // مترجم حسب لغة التطبيق
     }
 
     // ثلاث خطوات بالنقاط: الذهاب 🚌 ركب → 🚌 نزل → 🏫 دخل المدرسة ، وبعد ما يطلع: 🏫 طلع من المدرسة → 🚌 ركب → 🏠 وصل البيت
@@ -66,7 +72,7 @@ extension FamilyViewModel {
         return stages.enumerated().map { index, stage in
             let reachedAt = transitions.last { $0.to == stage.location }       // آخر مرة وصل لهالمكان
             let time = reachedAt.map { Date(millisecondsSince1970: $0.timestamp).arabicShortTime }
-            return TripStepInfo(number: index + 1, title: stage.title, time: time ?? "لم يمر بعد", isDone: reachedAt != nil)
+            return TripStepInfo(number: index + 1, title: stage.title, time: time ?? L10n.tr("لم يمر بعد"), isDone: reachedAt != nil)   // مترجم حسب لغة التطبيق
         }
     }
 
@@ -77,15 +83,15 @@ extension FamilyViewModel {
     }
 
     private static let morningStages = [
-        TimelineStage(title: "🚌 ركب", location: .onBus),
-        TimelineStage(title: "🚌 نزل", location: .offBus),
-        TimelineStage(title: "🏫 دخل المدرسة", location: .atSchool)
+        TimelineStage(title: L10n.tr("🚌 ركب"), location: .onBus),   // مترجم حسب لغة التطبيق
+        TimelineStage(title: L10n.tr("🚌 نزل"), location: .offBus),   // مترجم حسب لغة التطبيق
+        TimelineStage(title: L10n.tr("🏫 دخل المدرسة"), location: .atSchool)   // مترجم حسب لغة التطبيق
     ]
 
     private static let returnStages = [
-        TimelineStage(title: "🏫 طلع من المدرسة", location: .offSchool),
-        TimelineStage(title: "🚌 ركب", location: .onBusReturn),
-        TimelineStage(title: "🏠 وصل البيت", location: .home)
+        TimelineStage(title: L10n.tr("🏫 طلع من المدرسة"), location: .offSchool),   // مترجم حسب لغة التطبيق
+        TimelineStage(title: L10n.tr("🚌 ركب"), location: .onBusReturn),   // مترجم حسب لغة التطبيق
+        TimelineStage(title: L10n.tr("🏠 وصل البيت"), location: .home)   // مترجم حسب لغة التطبيق
     ]
 
     private func isAbsentToday(_ id: String) -> Bool {
@@ -130,7 +136,7 @@ extension FamilyViewModel {
         return TripEvent(icon: type.simulatorIcon,
                          title: type.notificationMessage(childName: Self.firstName(child.name), isFemale: child.isFemale,
                                                          lateMinutes: event.record.lateMinutes),
-                         detail: isResolved ? "✅ تم الحل" : "أبلغنا المدرسة",
+                         detail: isResolved ? L10n.tr("✅ تم الحل") : L10n.tr("أبلغنا المدرسة"),   // مترجم حسب لغة التطبيق
                          time: Date(millisecondsSince1970: event.record.timestamp).arabicShortTime,
                          kind: type.isLateResolution ? .safe : (type.isUrgent && !isResolved) ? .important : .info)
     }
@@ -169,7 +175,7 @@ extension FamilyViewModel {
     var leaderInitial: String { String(leaderName.prefix(1)) }
     var leaderCallURL: URL { leader?.phone.flatMap { ContactLinks.call($0) } ?? ContactLinks.callLeader }           // اتصال
     var leaderMessageURL: URL { leader?.phone.flatMap { ContactLinks.message($0) } ?? ContactLinks.messageLeader }  // رسالة SMS
-    var leaderSubtitle: String { "قائد المركبة · \(childCards.first?.bus ?? "")" }
+    var leaderSubtitle: String { L10n.tr("قائد المركبة · \(childCards.first?.bus ?? "")") }   // مترجم حسب لغة التطبيق
 
     // رسائل سريعة للقائد باسم الطفل الأول وبتصريف جنسه
     var quickMessages: [String] {
@@ -177,10 +183,10 @@ extension FamilyViewModel {
         let name = child.profile.name.components(separatedBy: " ").first ?? child.profile.name
         let isFemale = child.profile.isFemale
         return [
-            "\(name) \(isFemale ? "ستتأخر" : "سيتأخر") ٥ دقائق",
-            "\(name) \(isFemale ? "لن تركب" : "لن يركب") الباص اليوم",
-            "يرجى التأكد من جلوس \(name)",
-            "سأستلم \(name) بنفسي اليوم"
+            isFemale ? L10n.tr("\(name) ستتأخر ٥ دقائق") : L10n.tr("\(name) سيتأخر ٥ دقائق"),   // الجملة كاملة حسب الجنس
+            isFemale ? L10n.tr("\(name) لن تركب الباص اليوم") : L10n.tr("\(name) لن يركب الباص اليوم"),   // الجملة كاملة حسب الجنس
+            L10n.tr("يرجى التأكد من جلوس \(name)"),   // مترجم حسب لغة التطبيق
+            L10n.tr("سأستلم \(name) بنفسي اليوم")   // مترجم حسب لغة التطبيق
         ]
     }
 }

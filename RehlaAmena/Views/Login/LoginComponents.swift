@@ -15,10 +15,10 @@ struct LoginHeader: View {
                 .foregroundStyle(iconColor)
                 .frame(width: 72, height: 72)
                 .background(iconBackground, in: RoundedRectangle(cornerRadius: 22))
-            Text(title)
+            Text(LocalizedStringKey(title))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                 .font(.title.bold())
                 .foregroundStyle(Color.textPrimary)
-            Text(subtitle)
+            Text(LocalizedStringKey(subtitle))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                 .foregroundStyle(Color.textSecondary)
         }
         .padding(.top, 20)
@@ -33,7 +33,7 @@ struct LoginField<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
+            Text(LocalizedStringKey(title))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                 .font(.subheadline.bold())
                 .foregroundStyle(Color.textPrimary)             // لون ثابت: ما يصير أبيض في الوضع الداكن
             content

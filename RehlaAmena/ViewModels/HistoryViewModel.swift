@@ -15,7 +15,7 @@ final class HistoryViewModel: ObservableObject {
 
     // ملخص الفترة المختارة: رحلات مكتملة، أيام غياب، تنبيهات — لأول طفل لولي الأمر
     func summary(for family: FamilyViewModel) -> HistorySummary {
-        guard family.childCards.first != nil else { return HistorySummary(completedTrips: "٠", absences: "٠", alerts: "٠") }
+        guard family.childCards.first != nil else { return HistorySummary(completedTrips: 0.arabic, absences: 0.arabic, alerts: 0.arabic) }   // ٠ بالعربي، 0 بالإنجليزي
         let trips = days(for: family).flatMap(\.trips)
         let completed = trips.filter { $0.status == .done }.count              // "الذهاب"/"العودة" اللي اكتملت فعليًا
         let absentDays = trips.filter { $0.status == .absent }.count           // أيام الغياب داخل الفترة
@@ -32,9 +32,9 @@ final class HistoryViewModel: ObservableObject {
 
     private func dayCard(childId: String, dayOffset: Int, family: FamilyViewModel) -> HistoryDay {
         let day = DayFormatter.string(daysFromToday: dayOffset)
-        let title = dayOffset == 0 ? "اليوم، \(DayFormatter.displayText(for: day))" : DayFormatter.displayText(for: day)
+        let title = dayOffset == 0 ? L10n.tr("اليوم، \(DayFormatter.displayText(for: day))") : DayFormatter.displayText(for: day)   // مترجم حسب لغة التطبيق
         if family.absences.contains(where: { $0.record.studentId == childId && $0.record.date == day }) {
-            return HistoryDay(title: title, trips: [HistoryTrip(label: "اليوم كامل", value: "غياب، تم إبلاغ المدرسة", status: .absent)])
+            return HistoryDay(title: title, trips: [HistoryTrip(label: L10n.tr("اليوم كامل"), value: L10n.tr("غياب، تم إبلاغ المدرسة"), status: .absent)])   // مترجم حسب لغة التطبيق
         }
         let timeline = StudentLocationResolver().timeline(of: childId, passes: family.passes, day: day)
         return HistoryDay(title: title, trips: [morningTrip(timeline), returnTrip(timeline)])
@@ -43,21 +43,21 @@ final class HistoryViewModel: ObservableObject {
     // "الذهاب": وقت الركوب ← وقت الوصول للمدرسة، أو "لم تبدأ بعد" لو ما ركب ذاك اليوم
     private func morningTrip(_ timeline: LocationTimeline) -> HistoryTrip {
         guard let boarded = timeline.transitions.first(where: { $0.to == .onBus }) else {
-            return HistoryTrip(label: "الذهاب", value: "لم تبدأ بعد", status: .pending)
+            return HistoryTrip(label: L10n.tr("الذهاب"), value: L10n.tr("لم تبدأ بعد"), status: .pending)   // مترجم حسب لغة التطبيق
         }
         let arrived = timeline.transitions.first { $0.to == .atSchool }
-        let value = "\(time(boarded.timestamp)) ← \(arrived.map { time($0.timestamp) } ?? "لم يصل بعد")"
-        return HistoryTrip(label: "الذهاب", value: value, status: arrived != nil ? .done : .pending)
+        let value = "\(time(boarded.timestamp)) ← \(arrived.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))"   // مترجم حسب لغة التطبيق
+        return HistoryTrip(label: L10n.tr("الذهاب"), value: value, status: arrived != nil ? .done : .pending)   // مترجم حسب لغة التطبيق
     }
 
     // "العودة": وقت الخروج من المدرسة ← وقت الوصول للبيت، أو "لم تبدأ بعد" لو ما طلع من المدرسة ذاك اليوم
     private func returnTrip(_ timeline: LocationTimeline) -> HistoryTrip {
         guard let left = timeline.transitions.first(where: { $0.to == .offSchool }) else {
-            return HistoryTrip(label: "العودة", value: "لم تبدأ بعد", status: .pending)
+            return HistoryTrip(label: L10n.tr("العودة"), value: L10n.tr("لم تبدأ بعد"), status: .pending)   // مترجم حسب لغة التطبيق
         }
         let home = timeline.transitions.first { $0.to == .home }
-        let value = "\(time(left.timestamp)) ← \(home.map { time($0.timestamp) } ?? "لم يصل بعد")"
-        return HistoryTrip(label: "العودة", value: value, status: home != nil ? .done : .pending)
+        let value = "\(time(left.timestamp)) ← \(home.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))"   // مترجم حسب لغة التطبيق
+        return HistoryTrip(label: L10n.tr("العودة"), value: value, status: home != nil ? .done : .pending)   // مترجم حسب لغة التطبيق
     }
 
     private func time(_ milliseconds: Double) -> String { Date(millisecondsSince1970: milliseconds).arabicShortTime }

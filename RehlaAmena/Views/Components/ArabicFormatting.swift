@@ -1,8 +1,9 @@
 import Foundation                                      // Locale و Date
 
-// العربية للتواريخ والأرقام
+// تواريخ وأرقام الواجهة حسب لغة التطبيق
 extension Locale {
-    static let arabic = Locale(identifier: "ar_SA@numbers=arab")   // أرقام عربية مثل ١٢٣
+    // العربي: أرقام عربية مثل ١٢٣ (نفس القديم) — الإنجليزي: أرقام إنجليزية مثل 123
+    static var arabic: Locale { AppLanguage.current.locale }
 }
 
 extension Int {

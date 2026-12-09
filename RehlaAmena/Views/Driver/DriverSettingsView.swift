@@ -22,6 +22,7 @@ struct DriverSettingsView: View {
             Section("عام") {
                 LabeledContent("الحافلة", value: session.busNumberText)
                 LabeledContent("المدرسة", value: session.schoolName)
+                LanguagePickerRow()                            // "اللغة / Language": العربية أو English
                 Button(role: .destructive, action: onLogout) {
                     Label("تسجيل الخروج", systemImage: "power")
                 }

@@ -12,8 +12,8 @@ final class SubstituteAssignmentViewModel: ObservableObject {
 
         var title: String {
             switch self {
-            case .oneDay: "يوم"
-            case .oneWeek: "أسبوع"
+            case .oneDay: L10n.tr("يوم")   // مترجم حسب لغة التطبيق
+            case .oneWeek: L10n.tr("أسبوع")   // مترجم حسب لغة التطبيق
             }
         }
 
@@ -53,14 +53,14 @@ final class SubstituteAssignmentViewModel: ObservableObject {
     }
 
     var assignButtonTitle: String {
-        "تكليف \(substituteDriver?.profile.name ?? "السائق البديل")"
+        L10n.tr("تكليف \(substituteDriver?.profile.name ?? L10n.tr("السائق البديل"))")   // مترجم حسب لغة التطبيق
     }
 
     // التكليف الحالي للحافلة المختارة
     var currentAssignmentText: String {
-        guard let substitute = selectedBus?.substitute, !substitute.driverId.isEmpty else { return "لا يوجد سائق بديل لهذه الحافلة" }
+        guard let substitute = selectedBus?.substitute, !substitute.driverId.isEmpty else { return L10n.tr("لا يوجد سائق بديل لهذه الحافلة") }   // مترجم حسب لغة التطبيق
         let name = drivers.first { $0.id == substitute.driverId }?.profile.name ?? substitute.driverId
-        return "مكلّف: \(name) من \(DayFormatter.displayText(for: substitute.from)) حتى \(DayFormatter.displayText(for: substitute.to))"
+        return L10n.tr("مكلّف: \(name) من \(DayFormatter.displayText(for: substitute.from)) حتى \(DayFormatter.displayText(for: substitute.to))")   // مترجم حسب لغة التطبيق
     }
 
     var canAssign: Bool { selectedBusId != nil && substituteDriver != nil && !isWorking }
@@ -78,7 +78,7 @@ final class SubstituteAssignmentViewModel: ObservableObject {
         let assignment = SubstituteAssignment(driverId: driver.id,
                                               from: DayFormatter.today,
                                               to: DayFormatter.string(daysFromToday: duration.extraDays))
-        run(success: "تم تكليف \(driver.profile.name ?? driver.id)") {
+        run(success: L10n.tr("تم تكليف \(driver.profile.name ?? driver.id)")) {   // مترجم حسب لغة التطبيق
             try await self.driverDirectory.setSubstitute(assignment, forBus: busId)
             try await self.reload()
         }
@@ -87,7 +87,7 @@ final class SubstituteAssignmentViewModel: ObservableObject {
     // يرجع الحافلة لسائقها الأساسي (نفس صيغة Firebase: قيم فاضية)
     func cancel() {
         guard let busId = selectedBusId else { return }
-        run(success: "تم إلغاء التكليف") {
+        run(success: L10n.tr("تم إلغاء التكليف")) {   // مترجم حسب لغة التطبيق
             try await self.driverDirectory.setSubstitute(SubstituteAssignment(driverId: "", from: "", to: ""), forBus: busId)
             try await self.reload()
         }

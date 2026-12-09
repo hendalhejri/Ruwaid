@@ -120,7 +120,7 @@ final class SchoolDashboardViewModel: ObservableObject {
             : timeline.location.status(isFemale: profile.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
         let parent = parents[profile.parentId]   // بيانات ولي الأمر لو وصلت (قد تكون لسه ما تحمّلت)
         return Student(id: id, name: profile.name,
-                       grade: FamilyViewModel.gradeName(profile.grade).replacingOccurrences(of: "الصف ", with: ""),
+                       grade: FamilyViewModel.gradeOrdinal(profile.grade),   // الرتبة مباشرة: نفس الناتج العربي ويشتغل بالإنجليزي
                        bus: busLabel(profile.busId), statusTitle: status.title, statusKind: status.kind,
                        parentName: parent?.name, parentPhone: parent?.phone)
     }
@@ -151,7 +151,7 @@ final class SchoolDashboardViewModel: ObservableObject {
             let driverId = assignmentResolver.activeDriverId(of: profile, today: DayFormatter.today)
             return Bus(number: profile.plate ?? busId,
                        leader: driverId.flatMap { driverNames[$0] } ?? "—",
-                       area: rows.first.map { _ in "\(rows.count) طالب" } ?? "",
+                       area: rows.first.map { _ in L10n.tr("\(rows.count) طالب") } ?? "",   // مترجم حسب لغة التطبيق
                        onBoard: onBoard,
                        total: total,
                        progress: total > 0 ? Double(atSchool) / Double(total) : 0,     // نسبة اللي دخلوا المدرسة

@@ -34,7 +34,7 @@ struct ChildLeftOnBusAlertView: View {
                     .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
             }
             Button(action: onVerify) {
-                Text(isVerifying ? "جاري التحقق…" : "تحققت من الحافلة")
+                Text(isVerifying ? L10n.tr("جاري التحقق…") : L10n.tr("تحققت من الحافلة"))   // مترجم حسب لغة التطبيق
                     .font(.headline)
                     .foregroundStyle(Color.danger)
                     .frame(maxWidth: .infinity, minHeight: 56)

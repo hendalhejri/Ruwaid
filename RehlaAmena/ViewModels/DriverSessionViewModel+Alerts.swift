@@ -83,7 +83,7 @@ extension DriverSessionViewModel {
             defer { isEndingTrip = false }
             do {
                 let reported = try await tripEnder.endTrip(busId: busId)
-                endTripMessage = reported.isEmpty ? "الحافلة فاضية — ما فيه أحد منسي" : nil   // لو فيه منسي الشاشة الحمراء تكفي
+                endTripMessage = reported.isEmpty ? L10n.tr("الحافلة فاضية — ما فيه أحد منسي") : nil   // لو فيه منسي الشاشة الحمراء تكفي
                 await refresh()
             } catch {
                 endTripMessage = error.localizedDescription
@@ -102,7 +102,7 @@ extension DriverSessionViewModel {
             do {
                 let weight = try await busStates.state(ofBus: busId)?.seatWeightKg ?? 0
                 guard weight < Config.Seats.occupiedThresholdKg else {
-                    verificationMessage = "حساس المقاعد للحين يقيس \(Int(weight)) كجم — تحقق من المقاعد مرة ثانية"
+                    verificationMessage = L10n.tr("حساس المقاعد للحين يقيس \(Int(weight)) كجم — تحقق من المقاعد مرة ثانية")   // مترجم حسب لغة التطبيق
                     return
                 }
                 try await eventPublisher.resolve(eventId: alert.id)           // السائق تحقق → ما فيه تصعيد
@@ -157,7 +157,7 @@ extension DriverSessionViewModel {
     // نفس NotificationService حق ولي الأمر
     private func deliver(_ alert: DriverAlert, isUrgent: Bool) async {
         let notification = AppNotification(id: alert.id,
-                                           title: Config.Notifications.title,
+                                           title: L10n.tr(key: Config.Notifications.title),   // مترجم حسب لغة التطبيق
                                            body: alert.message,
                                            isUrgent: isUrgent)
         do {

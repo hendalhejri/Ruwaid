@@ -39,7 +39,7 @@ struct SchoolBusesView: View {
         HStack {
             SummaryItem(value: dashboard.busCount.arabic, label: "باصات", color: .brandPrimary)
             Divider()
-            SummaryItem(value: "\(dashboard.studentsOnBoardCount.arabic) من \(dashboard.totalStudentsCount.arabic)", label: "طالب في الباصات", color: .safe)
+            SummaryItem(value: L10n.tr("\(dashboard.studentsOnBoardCount.arabic) من \(dashboard.totalStudentsCount.arabic)"), label: "طالب في الباصات", color: .safe)   // "٣ من ١٠" / "3 of 10"
             Divider()
             SummaryItem(value: dashboard.alerts.count.arabic, label: "تحتاج انتباه", color: .warning)
             Divider()

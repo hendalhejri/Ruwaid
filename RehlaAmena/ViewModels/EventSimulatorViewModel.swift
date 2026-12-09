@@ -29,10 +29,10 @@ final class EventSimulatorViewModel: ObservableObject {
 
     let audience: SimulatorAudience                    // ولي أمر أو سائق
     let checkpointButtons: [(title: String, checkpoint: CheckpointKind, direction: PassDirection)] = [
-        ("🚌 ركب (باب الباص · داخل)", .busDoor, .in),
-        ("🚌 نزل (باب الباص · طالع)", .busDoor, .out),
-        ("🏫 دخل (بوابة المدرسة · داخل)", .schoolGate, .in),
-        ("🏫 طلع (بوابة المدرسة · طالع)", .schoolGate, .out)
+        (L10n.tr("🚌 ركب (باب الباص · داخل)"), .busDoor, .in),   // مترجم حسب لغة التطبيق
+        (L10n.tr("🚌 نزل (باب الباص · طالع)"), .busDoor, .out),   // مترجم حسب لغة التطبيق
+        (L10n.tr("🏫 دخل (بوابة المدرسة · داخل)"), .schoolGate, .in),   // مترجم حسب لغة التطبيق
+        (L10n.tr("🏫 طلع (بوابة المدرسة · طالع)"), .schoolGate, .out)   // مترجم حسب لغة التطبيق
     ]
 
     private let eventPublisher: TripEventPublishing    // يكتب في /events
@@ -96,7 +96,7 @@ final class EventSimulatorViewModel: ObservableObject {
 
     // ملاحظة لو السائق ما له حافلة اليوم
     var missingBusNote: String? {
-        if case .driver(nil) = audience { return "ما لك حافلة فعّالة اليوم — اختيار «في حافلتك» غير متاح" }
+        if case .driver(nil) = audience { return L10n.tr("ما لك حافلة فعّالة اليوم — اختيار «في حافلتك» غير متاح") }   // مترجم حسب لغة التطبيق
         return nil
     }
 
@@ -124,14 +124,14 @@ final class EventSimulatorViewModel: ObservableObject {
     private func parentTargets() async throws -> [SimulatorTarget] {
         guard let ownChild = try await family.children(ofParent: MockData.currentParentId).first else { return [] }
         var targets = [SimulatorTarget(id: ownChild.id, profile: ownChild.profile,
-                                       title: "\(ownChild.profile.name) — طفلك",
-                                       hint: "المفروض يطلع تنبيه خلال ثواني")]
+                                       title: L10n.tr("\(ownChild.profile.name) — طفلك"),   // مترجم حسب لغة التطبيق
+                                       hint: L10n.tr("المفروض يطلع تنبيه خلال ثواني"))]   // مترجم حسب لغة التطبيق
         if let other = try await studentDirectory.students(onBus: ownChild.profile.busId)
             .sorted(by: { $0.value.name < $1.value.name })
             .first(where: { $0.value.parentId != MockData.currentParentId }) {
             targets.append(SimulatorTarget(id: other.key, profile: other.value,
-                                           title: "\(other.value.name) — طفل ولي أمر آخر (اختبار)",
-                                           hint: "المفروض ما يطلع تنبيه، لأن الطفل مو لك"))
+                                           title: L10n.tr("\(other.value.name) — طفل ولي أمر آخر (اختبار)"),   // مترجم حسب لغة التطبيق
+                                           hint: L10n.tr("المفروض ما يطلع تنبيه، لأن الطفل مو لك")))   // مترجم حسب لغة التطبيق
         }
         return targets
     }
@@ -141,14 +141,14 @@ final class EventSimulatorViewModel: ObservableObject {
         var targets: [SimulatorTarget] = []
         if let currentBusId, let student = try await firstStudent(onBus: currentBusId) {
             targets.append(SimulatorTarget(id: student.id, profile: student.profile,
-                                           title: "\(student.profile.name) — في حافلتك",
-                                           hint: "المفروض يوصلك التنبيه"))
+                                           title: L10n.tr("\(student.profile.name) — في حافلتك"),   // مترجم حسب لغة التطبيق
+                                           hint: L10n.tr("المفروض يوصلك التنبيه")))   // مترجم حسب لغة التطبيق
         }
         if let otherBusId = try await driverDirectory.allBuses().keys.sorted().first(where: { $0 != currentBusId }),
            let student = try await firstStudent(onBus: otherBusId) {
             targets.append(SimulatorTarget(id: student.id, profile: student.profile,
-                                           title: "\(student.profile.name) — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)",
-                                           hint: "المفروض ما يوصلك شي، لأن الطالب مو في حافلتك"))
+                                           title: L10n.tr("\(student.profile.name) — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)"),   // مترجم حسب لغة التطبيق
+                                           hint: L10n.tr("المفروض ما يوصلك شي، لأن الطالب مو في حافلتك")))   // مترجم حسب لغة التطبيق
         }
         return targets
     }
@@ -216,8 +216,8 @@ final class EventSimulatorViewModel: ObservableObject {
 
     private func describe(_ outcome: RecordOutcome, name: String, checkpoint: CheckpointKind) -> String {
         switch outcome {
-        case .moved(let location): "انسجّل: \(name) ← \(location.status(isFemale: false, arrivedHomeToday: true).title)"
-        case .anomaly: "قراءة غير متوقعة لـ \(name) عند \(checkpoint.displayName) — انكتب anomaly وما تغيّرت حالته"
+        case .moved(let location): L10n.tr("انسجّل: \(name) ← \(location.status(isFemale: false, arrivedHomeToday: true).title)")   // مترجم حسب لغة التطبيق
+        case .anomaly: L10n.tr("قراءة غير متوقعة لـ \(name) عند \(checkpoint.displayName) — انكتب anomaly وما تغيّرت حالته")   // مترجم حسب لغة التطبيق
         }
     }
 
@@ -227,7 +227,7 @@ final class EventSimulatorViewModel: ObservableObject {
     func toggleSeatWeight() {
         guard let busId = selectedTarget?.profile.busId else { return }
         let newValue = !seatsOccupied
-        perform(success: newValue ? "حساس المقاعد: ٢٥ كجم" : "حساس المقاعد: فاضي") {
+        perform(success: newValue ? L10n.tr("حساس المقاعد: ٢٥ كجم") : L10n.tr("حساس المقاعد: فاضي")) {   // مترجم حسب لغة التطبيق
             try await self.busStates.setSeatWeight(newValue ? Self.demoSeatWeightKg : 0, forBus: busId)
             self.seatsOccupied = newValue
         }
@@ -239,7 +239,7 @@ final class EventSimulatorViewModel: ObservableObject {
         guard let busId = selectedTarget?.profile.busId else { return }
         perform(success: nil) {
             let reported = try await self.tripEnder.endTrip(busId: busId)
-            self.statusMessage = reported.isEmpty ? "الحافلة فاضية — ما فيه طفل منسي" : "طفل منسي: انرسل للسائق (\(reported.count))"
+            self.statusMessage = reported.isEmpty ? L10n.tr("الحافلة فاضية — ما فيه طفل منسي") : L10n.tr("طفل منسي: انرسل للسائق (\(reported.count))")   // مترجم حسب لغة التطبيق
         }
     }
 
@@ -247,7 +247,7 @@ final class EventSimulatorViewModel: ObservableObject {
 
     // "تجاوز المهلة الآن": يكتب كل التنبيهات المعلّقة فورًا (تصعيد، نزل وما دخل، طلع وما ركب)
     func skipTimeouts() {
-        perform(success: "انكتبت التنبيهات المعلّقة") {
+        perform(success: L10n.tr("انكتبت التنبيهات المعلّقة")) {   // مترجم حسب لغة التطبيق
             let students = try await self.studentDirectory.allStudents()
             let immediate = DerivedAlertWriter(publisher: self.eventPublisher,
                                                policy: CheckpointAlertPolicy(escalationTimeout: 0, missedEntryTimeout: 0, missedBoardingTimeout: 0))
@@ -266,7 +266,7 @@ final class EventSimulatorViewModel: ObservableObject {
         perform(success: nil) {
             let count = try await self.dayReset.startNewDay()
             self.seatsOccupied = false
-            self.statusMessage = "بدأ يوم جديد: انمسحت المرورات والتنبيهات ووزن المقاعد، و\(count) طالب رجعوا للبيت. أعيدي تشغيل Wokwi عشان يتزامن"
+            self.statusMessage = L10n.tr("بدأ يوم جديد: انمسحت المرورات والتنبيهات ووزن المقاعد، و\(count) طالب رجعوا للبيت. أعيدي تشغيل Wokwi عشان يتزامن")   // مترجم حسب لغة التطبيق
         }
     }
 
@@ -275,7 +275,7 @@ final class EventSimulatorViewModel: ObservableObject {
         guard let target = selectedTarget else { return }
         let report = AbsenceReport(studentId: target.id, busId: target.profile.busId, date: DayFormatter.today,
                                    tripName: "الذهاب والعودة", reason: "")
-        perform(success: "انسجّل غياب: \(target.profile.name)") {
+        perform(success: L10n.tr("انسجّل غياب: \(target.profile.name)")) {   // مترجم حسب لغة التطبيق
             try await self.absenceRegistry.submit(report)
         }
     }

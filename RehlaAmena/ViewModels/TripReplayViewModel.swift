@@ -40,9 +40,9 @@ final class TripReplayViewModel: ObservableObject {
         points.count > 1 ? Double(currentIndex) / Double(points.count - 1) : 0
     }
 
-    var positionText: String { "النقطة \(currentIndex + 1) من \(points.count)" }
-    var sentCountText: String { "تحديثات وصلت Firebase: \(sentCount)" }
-    var toggleButtonTitle: String { isRunning ? "إيقاف" : "تشغيل الرحلة" }
+    var positionText: String { L10n.tr("النقطة \(currentIndex + 1) من \(points.count)") }   // مترجم حسب لغة التطبيق
+    var sentCountText: String { L10n.tr("تحديثات وصلت Firebase: \(sentCount)") }   // مترجم حسب لغة التطبيق
+    var toggleButtonTitle: String { isRunning ? L10n.tr("إيقاف") : L10n.tr("تشغيل الرحلة") }   // مترجم حسب لغة التطبيق
     var canStart: Bool { !points.isEmpty }             // الزر يتعطل لو الملف ما انقرى
     var speedOptions: [Double] { Config.TripReplay.speedMultiplierOptions }
     var routeOptions: [ReplayRoute] { ReplayRoute.allCases }   // GeoLife (بكين) ثم الرياض

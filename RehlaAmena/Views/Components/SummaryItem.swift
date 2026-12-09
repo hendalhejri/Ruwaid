@@ -11,7 +11,7 @@ struct SummaryItem: View {
             Text(value)
                 .font(.title2.bold())
                 .foregroundStyle(color)
-            Text(label)
+            Text(LocalizedStringKey(label))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                 .font(.caption)
                 .foregroundStyle(Color.textSecondary)
         }

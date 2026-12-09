@@ -13,7 +13,7 @@ struct InfoRow: View {
                 .foregroundStyle(Color.brandPrimary)
                 .frame(width: 32, height: 32)
                 .background(Color.brandLight, in: RoundedRectangle(cornerRadius: 10))
-            Text(label)
+            Text(LocalizedStringKey(label))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                 .foregroundStyle(Color.textSecondary)
             Spacer()
             Text(value)

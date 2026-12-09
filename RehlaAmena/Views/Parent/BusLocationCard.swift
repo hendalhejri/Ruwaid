@@ -6,14 +6,15 @@ struct BusLocationCard: View {
 
     // "يصل المدرسة بعد ٨ دقائق" أو "—" لو ما توفر وقت حقيقي (بدل رقم وهمي)
     private var etaText: String {
-        guard let minutes = session.etaMinutes else { return "يصل المدرسة بعد —" }
-        return "يصل المدرسة بعد \(minutes.arabic) \(minutes == 1 ? "دقيقة" : "دقائق")"
+        guard let minutes = session.etaMinutes else { return L10n.tr("يصل المدرسة بعد —") }   // مترجم حسب لغة التطبيق
+        return minutes == 1 ? L10n.tr("يصل المدرسة بعد \(minutes.arabic) دقيقة")      // نفس الجملة العربية، وتنترجم كاملة
+                            : L10n.tr("يصل المدرسة بعد \(minutes.arabic) دقائق")    // الجمع
     }
 
     // "٣٫٢ كم" أو "—" لو ما وصلت قراءة GPS حقيقية بعد
     private var remainingDistanceText: String {
         guard let meters = session.remainingDistanceMeters else { return "—" }
-        return String(format: "%.1f كم", meters / 1000)
+        return L10n.tr("\(String(format: "%.1f", meters / 1000)) كم")   // الرقم بنفس التنسيق، والوحدة مترجمة
     }
 
     var body: some View {

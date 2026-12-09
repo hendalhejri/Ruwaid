@@ -24,7 +24,7 @@ final class DriverLoginViewModel: ObservableObject {
 
     // سطر المساعدة في نسخة التطوير: "للتجربة: 1001 / 1002 / 1003"
     var debugCodesHint: String {
-        "للتجربة: " + Config.Debug.sampleDriverCodes.joined(separator: " / ")
+        L10n.tr("للتجربة: \(Config.Debug.sampleDriverCodes.map { L10n.tr(key: $0) }.joined(separator: " / "))")   // "1004 (بديل)" يترجم
     }
 
     // يدور على السائق؛ لو لقاه ينادي onSuccess بمفتاحه في Firebase (المسار يحمّل حافلته من busId)

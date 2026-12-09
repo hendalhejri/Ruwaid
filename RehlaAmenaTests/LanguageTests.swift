@@ -1,0 +1,100 @@
+import XCTest                                         // إطار الاختبارات
+import SwiftUI                                         // LayoutDirection (اتجاه الواجهة)
+@testable import RehlaAmena
+
+// اللغتين: العربي (الافتراضي) والإنجليزي — كل اختبار يرجّع اللغة زي ما كانت عشان باقي الاختبارات تشتغل على العربي
+@MainActor
+final class LanguageTests: XCTestCase {
+    private var savedLanguage: String?                 // قيمة appLanguage قبل الاختبار
+
+    override func setUp() async throws {
+        savedLanguage = UserDefaults.standard.string(forKey: AppLanguage.storageKey)   // نحفظها
+    }
+
+    override func tearDown() async throws {
+        if let savedLanguage {                         // نرجّعها كما كانت
+            UserDefaults.standard.set(savedLanguage, forKey: AppLanguage.storageKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)
+        }
+    }
+
+    private func use(_ language: AppLanguage) {
+        UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.storageKey)   // نفس اللي يكتبه @AppStorage
+    }
+
+    // MARK: - الاختيار
+
+    func testDefaultLanguageIsArabicRightToLeft() {
+        UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)            // أول تشغيل
+        XCTAssertEqual(AppLanguage.current, .ar, "العربي هو الافتراضي")
+        XCTAssertEqual(AppLanguage.ar.layoutDirection, .rightToLeft)
+        XCTAssertEqual(AppLanguage.en.layoutDirection, .leftToRight)
+        UserDefaults.standard.set("xx", forKey: AppLanguage.storageKey)               // قيمة غريبة
+        XCTAssertEqual(AppLanguage.current, .ar, "قيمة غير معروفة = عربي")
+    }
+
+    // MARK: - التبديل يغيّر النص
+
+    func testSwitchingLanguageChangesText() {
+        use(.ar)
+        XCTAssertEqual(StudentLocation.atSchool.status(isFemale: false, arrivedHomeToday: false).title, "في المدرسة")
+        XCTAssertEqual(TripEventType.busApproaching.notificationMessage(childName: "سلمان"), "الحافلة على بعد دقائق من محطتك")
+        use(.en)                                                                      // نفس الكود، اللغة تغيّرت
+        XCTAssertEqual(StudentLocation.atSchool.status(isFemale: false, arrivedHomeToday: false).title, "At school")
+        XCTAssertEqual(TripEventType.busApproaching.notificationMessage(childName: "Salman"), "The bus is a few minutes from your stop")
+        XCTAssertEqual(L10n.tr(key: Config.Notifications.title), "Safe Trip", "عنوان الإشعار من Config يترجم")
+    }
+
+    // العربي يطلع حرفيًا مثل قبل الترجمة (بدون علامات الاتجاه المخفية حول الاسم)
+    func testArabicTextIsUnchangedAfterLocalization() {
+        use(.ar)
+        let message = LocationTransition(passId: "p", checkpoint: .busDoor, direction: .in, from: .home, to: .onBus, timestamp: 0)
+            .message(childName: "دانة", isFemale: true)
+        XCTAssertEqual(message, "ركبت دانة الباص")
+        XCTAssertFalse(message.unicodeScalars.contains { $0.value == 0x2068 || $0.value == 0x2069 }, "بدون علامات مخفية")
+    }
+
+    // الترتيب يتغيّر بالإنجليزي (الاسم قبل الفعل) والجمل المركّبة تطلع صح
+    func testEnglishSentencesReorderArguments() {
+        use(.en)
+        XCTAssertEqual(TripEventType.missedSchoolEntry.notificationMessage(childName: "Dana", isFemale: true),
+                       "Dana got off the bus but didn't enter the school")
+        XCTAssertEqual(TripEventType.lateSchoolEntry.notificationMessage(childName: "Salman", lateMinutes: 3),
+                       "✅ Salman arrived at school (3 min late)")
+        XCTAssertEqual(StudentLocation.home.status(isFemale: true, arrivedHomeToday: true).title, "Arrived home")
+    }
+
+    // MARK: - إشعار "ركب" بالإنجليزي (المسار الحقيقي: Firebase وهمي → NotificationsViewModel → الإشعار المحلي)
+
+    func testBoardedNotificationIsEnglishWhenLanguageIsEn() async {
+        use(.en)
+        let client = FakeFirebaseClient()
+        let notifier = RecordingNotifier()
+        client.responses["/data/students/student_02.json"] = #"{"name": "دانة العبدالله", "parentId": "parent_01", "busId": "bus_1", "stopId": "stop_01", "gender": "أنثى"}"#
+        let viewModel = NotificationsViewModel(eventFeed: FirebaseEventService(client: client, cursorStore: InMemoryCursorStore()),
+                                               studentDirectory: FirebaseStudentService(client: client),
+                                               notifier: notifier, errorLogger: RecordingLogger(), parentId: "parent_01",
+                                               checkpointLog: FirebaseCheckpointService(client: client),
+                                               passCursor: InMemoryCursorStore())
+        await viewModel.processNewPasses()                                            // أول دورة: المؤشر يبدأ
+        client.responses["/checkpoints.json"] = Fixture.collection([
+            "p1": Fixture.passJSON(student: "student_02", "busDoor", "in", timestamp: Fixture.nowMilliseconds)   // دانة ركبت
+        ])
+        await viewModel.processNewPasses()
+        XCTAssertEqual(notifier.sent.map(\.body), ["دانة العبدالله boarded the bus"], "الجملة إنجليزي، والاسم من Firebase ما يترجم")
+        XCTAssertEqual(notifier.sent.first?.title, "Safe Trip")
+    }
+
+    // MARK: - الأرقام والتواريخ
+
+    func testArabicNumbersOnlyInArabic() {
+        use(.ar)
+        XCTAssertEqual(12.arabic, "١٢", "العربي: أرقام عربية (نفس القديم)")
+        use(.en)
+        XCTAssertEqual(12.arabic, "12", ".arabic يرجع أرقام إنجليزية لما اللغة إنجليزي")
+        let time = Date(timeIntervalSince1970: 0).arabicShortTime
+        XCTAssertTrue(time.contains { $0.isASCII && $0.isNumber }, "الوقت بأرقام إنجليزية: \(time)")
+        XCTAssertFalse(time.contains("ص") || time.contains("م"), "بدون ص/م العربية")
+    }
+}

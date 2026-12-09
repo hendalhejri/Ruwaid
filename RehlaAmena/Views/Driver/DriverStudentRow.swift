@@ -28,7 +28,7 @@ struct DriverStudentRow: View {
 
     // "الصف الثالث · حي الملقا · المنزل"
     private var studentDetails: String {
-        [student.grade.map { "الصف \($0)" }, student.stopName]
+        [student.grade.map { L10n.tr("الصف \($0)") }, student.stopName]   // مترجم حسب لغة التطبيق
             .compactMap { $0 }
             .joined(separator: " · ")
     }
@@ -60,10 +60,10 @@ private struct ParentContactRow: View {
                 .font(.caption)
                 .foregroundStyle(Color.brandPrimary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name ?? "ولي الأمر")
+                Text(name ?? L10n.tr("ولي الأمر"))   // الاسم من Firebase كما هو، والبديل مترجم
                     .font(.caption.bold())
                     .foregroundStyle(Color.textPrimary)
-                Text(phone ?? "لا يوجد رقم")
+                Text(phone ?? L10n.tr("لا يوجد رقم"))   // الرقم كما هو، والبديل مترجم
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
                     .environment(\.layoutDirection, .leftToRight)   // الرقم من اليسار لليمين

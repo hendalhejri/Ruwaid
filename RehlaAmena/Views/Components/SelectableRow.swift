@@ -9,7 +9,7 @@ struct SelectableRow: View {
     var body: some View {
         Button(action: action) {
             HStack {
-                Text(title)
+                Text(LocalizedStringKey(title))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                     .fontWeight(isSelected ? .bold : .regular)
                     .foregroundStyle(Color.textPrimary)
                     .multilineTextAlignment(.leading)

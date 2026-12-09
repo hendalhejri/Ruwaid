@@ -109,7 +109,7 @@ final class NotificationsViewModel: ObservableObject {
     // الحدث → تنبيه جاهز
     private func makeNotification(for event: IdentifiedTripEvent, child: StudentProfile) -> AppNotification {
         AppNotification(id: event.id,                                              // مفتاح الحدث = ما يتكرر
-                        title: Config.Notifications.title,                         // "رحلة آمنة"
+                        title: L10n.tr(key: Config.Notifications.title),                         // "رحلة آمنة"
                         body: event.record.type.notificationMessage(childName: child.name, isFemale: child.isFemale,
                                                                     lateMinutes: event.record.lateMinutes),   // "(متأخر ٣ دقائق)"
                         isUrgent: event.record.type.isUrgent)
@@ -136,7 +136,7 @@ final class NotificationsViewModel: ObservableObject {
         let timeline = resolver.timeline(of: pass.record.studentId, passes: allPasses, day: DayFormatter.today)
         guard let transition = timeline.transitions.first(where: { $0.passId == pass.id }) else { return }
         try await notifier.send(AppNotification(id: "checkpoint_\(pass.id)",
-                                                title: Config.Notifications.title,
+                                                title: L10n.tr(key: Config.Notifications.title),
                                                 body: transition.message(childName: student.name, isFemale: student.isFemale),
                                                 isUrgent: false))
     }

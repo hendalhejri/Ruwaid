@@ -31,9 +31,9 @@ final class BusModeViewModel: ObservableObject {
 
     // MARK: - نصوص الشاشة
 
-    var statusTitle: String { isRunning ? "الرحلة شغالة" : "الرحلة متوقفة" }
-    var toggleButtonTitle: String { isRunning ? "إيقاف الرحلة" : "ابدأ الرحلة" }
-    var sentCountText: String { "تحديثات وصلت Firebase: \(sentCount)" }
+    var statusTitle: String { isRunning ? L10n.tr("الرحلة شغالة") : L10n.tr("الرحلة متوقفة") }   // مترجم حسب لغة التطبيق
+    var toggleButtonTitle: String { isRunning ? L10n.tr("إيقاف الرحلة") : L10n.tr("ابدأ الرحلة") }   // مترجم حسب لغة التطبيق
+    var sentCountText: String { L10n.tr("تحديثات وصلت Firebase: \(sentCount)") }   // مترجم حسب لغة التطبيق
 
     // الإحداثيات بخمس خانات (nil لو ما وصل موقع)
     var coordinatesText: String? {
@@ -42,7 +42,7 @@ final class BusModeViewModel: ObservableObject {
 
     // هامش الخطأ بالمتر
     var accuracyText: String? {
-        lastReading.map { "الدقة: ±\(Int($0.horizontalAccuracyMeters)) م" }
+        lastReading.map { L10n.tr("الدقة: ±\(Int($0.horizontalAccuracyMeters)) م") }   // مترجم حسب لغة التطبيق
     }
 
     // MARK: - التحكم

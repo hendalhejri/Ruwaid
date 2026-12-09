@@ -42,10 +42,10 @@ private struct ParentContactRow: View {
                 .font(.caption)
                 .foregroundStyle(Color.brandPrimary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name ?? "ولي الأمر")
+                Text(name ?? L10n.tr("ولي الأمر"))   // الاسم من Firebase كما هو، والبديل مترجم
                     .font(.caption.bold())
                     .foregroundStyle(Color.textPrimary)
-                Text(phone ?? "لا يوجد رقم")
+                Text(phone ?? L10n.tr("لا يوجد رقم"))   // الرقم كما هو، والبديل مترجم
                     .font(.caption)
                     .foregroundStyle(Color.textSecondary)
                     .environment(\.layoutDirection, .leftToRight)   // الرقم من اليسار لليمين

@@ -22,6 +22,7 @@ struct SchoolSettingsView: View {
             Section("عام") {
                 LabeledContent("عدد الباصات", value: dashboard.busCount.arabic)
                 LabeledContent("عدد الطلاب", value: dashboard.totalStudentsCount.arabic)
+                LanguagePickerRow()                            // "اللغة / Language": العربية أو English
                 Label("المساعدة والدعم", systemImage: "questionmark.circle")
                 Button(role: .destructive, action: onLogout) {
                     Label("تسجيل الخروج", systemImage: "power")

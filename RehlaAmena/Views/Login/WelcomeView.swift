@@ -21,6 +21,9 @@ struct WelcomeView: View {
             }
             .background(Color.appBackground)
             .navigationDestination(isPresented: $viewModel.isShowingLogin) { loginDestination }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { LanguageToggleButton() }   // يغيّر اللغة قبل الدخول
+            }
         }
     }
 
@@ -99,10 +102,10 @@ struct RoleOption: View {
                     .frame(width: 48, height: 48)
                     .background(isSelected ? Color.brandPrimary : Color.brandLight, in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
+                    Text(LocalizedStringKey(title))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                         .font(.headline)
                         .foregroundStyle(Color.textPrimary)
-                    Text(subtitle)
+                    Text(LocalizedStringKey(subtitle))   // يترجم النص وقت الرسم (العربي مفتاح الكتالوج؛ النص المترجم من قبل يمر كما هو)
                         .font(.subheadline)
                         .foregroundStyle(Color.textSecondary)
                 }

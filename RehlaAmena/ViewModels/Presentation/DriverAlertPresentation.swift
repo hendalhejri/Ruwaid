@@ -2,7 +2,7 @@ import Foundation                                      // Date
 
 // نصوص ثابتة لتنبيهات السائق
 enum DriverAlertText {
-    static let unknownStudentName = "طالب"             // لو الحدث لطالب مو في قائمتي (نادر)
+    static var unknownStudentName: String { L10n.tr("طالب") }   // لو الحدث لطالب مو في قائمتي (نادر) — مترجم حسب اللغة
 }
 
 extension DriverAlert {
@@ -12,25 +12,26 @@ extension DriverAlert {
         case .childLeftOnBus:
             TripEventType.childLeftOnBus.notificationMessage(childName: studentName, isFemale: isFemale)   // نفس نص ولي الأمر، بتصريف جنس الطفل
         case .absence:
-            "\(studentName) غائب \(absenceDayText)"
+            absenceMessage                                     // جملة كاملة حسب اليوم (تنترجم صح)
         case .anomaly:
-            "قراءة غير متوقعة لـ \(studentName) عند \(checkpoint?.displayName ?? "نقطة التفتيش")"
+            L10n.tr("قراءة غير متوقعة لـ \(studentName) عند \(checkpoint?.displayName ?? L10n.tr("نقطة التفتيش"))")   // مترجم حسب لغة التطبيق
         }
     }
 
-    // "اليوم" أو "غداً" أو "يوم 2026-12-01"
-    private var absenceDayText: String {
-        guard let absenceDate else { return "" }
-        if absenceDate == DayFormatter.today { return "اليوم" }
-        if absenceDate == DayFormatter.string(daysFromToday: 1) { return "غداً" }
-        return "يوم \(absenceDate)"
+    // "سلمان غائب اليوم" أو "غائب غداً" أو "غائب يوم 2026-12-01" — نفس النص العربي القديم حرفيًا،
+    // بس كل حالة جملة كاملة عشان الإنجليزي يطلع صح ("absent today" مو "absent Today")
+    private var absenceMessage: String {
+        guard let absenceDate else { return L10n.tr("\(studentName) غائب ") }                      // بدون تاريخ (نفس القديم)
+        if absenceDate == DayFormatter.today { return L10n.tr("\(studentName) غائب اليوم") }        // اليوم
+        if absenceDate == DayFormatter.string(daysFromToday: 1) { return L10n.tr("\(studentName) غائب غداً") }   // بكرة
+        return L10n.tr("\(studentName) غائب يوم \(absenceDate)")                                    // يوم محدد
     }
 
     var detail: String {
         switch kind {
-        case .childLeftOnBus: "تحقق من المقاعد فورًا"
-        case .absence: "بلاغ من ولي الأمر — لا تتوقف عند البيت"
-        case .anomaly: "مرور لا يناسب حالة الطالب — لم تتغير حالته"
+        case .childLeftOnBus: L10n.tr("تحقق من المقاعد فورًا")   // مترجم حسب لغة التطبيق
+        case .absence: L10n.tr("بلاغ من ولي الأمر — لا تتوقف عند البيت")   // مترجم حسب لغة التطبيق
+        case .anomaly: L10n.tr("مرور لا يناسب حالة الطالب — لم تتغير حالته")   // مترجم حسب لغة التطبيق
         }
     }
 

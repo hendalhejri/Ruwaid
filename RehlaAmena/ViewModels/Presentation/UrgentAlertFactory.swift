@@ -9,32 +9,32 @@ enum UrgentAlertFactory {
         return AttentionAlert(icon: type.simulatorIcon,
                               title: type.notificationMessage(childName: firstName, isFemale: child.isFemale, lateMinutes: lateMinutes),
                               detail: detail(for: type),
-                              actionTitle: "اتصل بقائد المركبة",
+                              actionTitle: L10n.tr("اتصل بقائد المركبة"),   // مترجم حسب لغة التطبيق
                               action: .callLeader,
                               kind: .important)
     }
 
     // المدرسة: الاسم الكامل والحافلة
     static func schoolAlert(for type: TripEventType, student: StudentProfile?, busLabel: String, lateMinutes: Int? = nil) -> AttentionAlert {
-        let name = student?.name ?? "طالب غير معروف (حساس الوزن)"     // التصعيد بسبب وزن بدون طالب معروف
+        let name = student?.name ?? L10n.tr("طالب غير معروف (حساس الوزن)")     // التصعيد بسبب وزن بدون طالب معروف
         return AttentionAlert(icon: type.simulatorIcon,
                               title: type.notificationMessage(childName: name, isFemale: student?.isFemale ?? false, lateMinutes: lateMinutes),
-                              detail: "حافلة \(busLabel) · \(detail(for: type))",
-                              actionTitle: "اتصل بقائد المركبة",
+                              detail: L10n.tr("حافلة \(busLabel) · \(detail(for: type))"),   // مترجم حسب لغة التطبيق
+                              actionTitle: L10n.tr("اتصل بقائد المركبة"),   // مترجم حسب لغة التطبيق
                               action: .callLeader,
                               kind: type.isLateResolution ? .safe : type.isUrgent ? .important : .warning)   // الوصول المتأخر أخضر
     }
 
     private static func detail(for type: TripEventType) -> String {
         switch type {
-        case .childLeftOnBusEscalated: "مرّت المهلة ولم يتحقق السائق من الحافلة"
-        case .missedSchoolEntry: "مرّت المهلة بدون مرور من بوابة المدرسة"
-        case .missedBusBoarding: "مرّت المهلة بدون مرور من باب الباص"
-        case .anomaly: "مرور لا يناسب حالة الطالب — لم تتغير حالته"
-        case .childLeftOnBus: "رُصد بعد نهاية الرحلة"
-        case .busApproaching: "الحافلة قريبة"
-        case .lateSchoolEntry: "✅ تم حل تنبيه «لم يدخل المدرسة»"
-        case .lateBusBoarding: "✅ تم حل تنبيه «لم يركب الباص»"
+        case .childLeftOnBusEscalated: L10n.tr("مرّت المهلة ولم يتحقق السائق من الحافلة")   // مترجم حسب لغة التطبيق
+        case .missedSchoolEntry: L10n.tr("مرّت المهلة بدون مرور من بوابة المدرسة")   // مترجم حسب لغة التطبيق
+        case .missedBusBoarding: L10n.tr("مرّت المهلة بدون مرور من باب الباص")   // مترجم حسب لغة التطبيق
+        case .anomaly: L10n.tr("مرور لا يناسب حالة الطالب — لم تتغير حالته")   // مترجم حسب لغة التطبيق
+        case .childLeftOnBus: L10n.tr("رُصد بعد نهاية الرحلة")   // مترجم حسب لغة التطبيق
+        case .busApproaching: L10n.tr("الحافلة قريبة")   // مترجم حسب لغة التطبيق
+        case .lateSchoolEntry: L10n.tr("✅ تم حل تنبيه «لم يدخل المدرسة»")   // مترجم حسب لغة التطبيق
+        case .lateBusBoarding: L10n.tr("✅ تم حل تنبيه «لم يركب الباص»")   // مترجم حسب لغة التطبيق
         }
     }
 }
