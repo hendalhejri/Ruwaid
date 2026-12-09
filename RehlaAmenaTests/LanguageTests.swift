@@ -119,5 +119,51 @@ final class LanguageTests: XCTestCase {
             XCTAssertEqual(strings["CFBundleDisplayName"], expected)
         }
     }
+
+    // MARK: - التبديل أثناء الاستخدام
+
+    // مراحل الخط الزمني كانت static let: تنحفظ بلغة أول استخدام وتبقى بعد التبديل (خليط)
+    func testTimelineTitlesFollowLanguageAfterSwitch() {
+        let viewModel = FamilyViewModel(parentId: "parent_01",
+                                        family: FamilyService(parents: FirebaseParentService(client: FakeFirebaseClient()),
+                                                              students: FirebaseStudentService(client: FakeFirebaseClient())),
+                                        parentDirectory: FirebaseParentService(client: FakeFirebaseClient()),
+                                        placesDirectory: FirebasePlacesService(client: FakeFirebaseClient()),
+                                        driverDirectory: FirebaseDriverService(client: FakeFirebaseClient()),
+                                        assignmentResolver: BusAssignmentResolver(),
+                                        eventFeed: FirebaseEventService(client: FakeFirebaseClient(), cursorStore: InMemoryCursorStore()),
+                                        absenceRegistry: FirebaseAbsenceService(client: FakeFirebaseClient(), cursorStore: InMemoryCursorStore()),
+                                        checkpointLog: FirebaseCheckpointService(client: FakeFirebaseClient()),
+                                        tripService: FirebaseTripService(client: FakeFirebaseClient()),
+                                        alertWriter: DerivedAlertWriter(publisher: FirebaseEventService(client: FakeFirebaseClient(), cursorStore: InMemoryCursorStore())),
+                                        errorLogger: RecordingLogger())
+        use(.ar)
+        XCTAssertEqual(viewModel.steps(ofChild: "student_01").map(\.title), ["🚌 ركب", "🚌 نزل", "🏫 دخل المدرسة"])   // أول استخدام بالعربي
+        use(.en)                                                                                                     // التبديل
+        XCTAssertEqual(viewModel.steps(ofChild: "student_01").map(\.title), ["🚌 Boarded", "🚌 Got off", "🏫 At school"],
+                       "المراحل تنحسب بلغة التطبيق الحالية، مو اللغة اللي انحفظت أول مرة")
+    }
+
+    // سهم "من ← إلى" في السجل يتبع اتجاه اللغة
+    func testHistoryArrowFollowsDirection() {
+        let from = "7:00", to = "7:20"
+        use(.ar)
+        XCTAssertEqual(L10n.tr("\(from) ← \(to)"), "7:00 ← 7:20")
+        use(.en)
+        XCTAssertEqual(L10n.tr("\(from) ← \(to)"), "7:00 → 7:20")
+    }
+
+    // حالة الدخول والتبويب في RootViewModel (يملكه التطبيق) — تغيير اللغة يعيد بناء الشاشات بس
+    func testRootKeepsTabAndLoginAcrossRebuild() {
+        let root = RootViewModel()
+        root.logIn(as: .parent)
+        root.selectedTab = 3                                                          // المستخدم في الإعدادات
+        use(.en)                                                                      // تبديل اللغة ما يلمس RootViewModel
+        XCTAssertEqual(root.loggedInRole, .parent, "ما يطلع من الحساب")
+        XCTAssertEqual(root.selectedTab, 3, "يبقى على نفس التبويب")
+        root.logOut()
+        root.logInAsDriver(driverId: "driver_1")
+        XCTAssertEqual(root.selectedTab, 0, "دخول جديد يبدأ من التبويب الأول")
+    }
 }
 

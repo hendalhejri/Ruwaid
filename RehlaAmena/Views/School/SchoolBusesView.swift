@@ -8,7 +8,7 @@ struct SchoolBusesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(MockData.schoolName)
+                    Text(MockData.schoolDisplayName)   // اسم المدرسة حسب اللغة
                         .font(.title2.bold())
                     Text("رحلة الذهاب · \(Date.now.arabicFullDay)")
                         .font(.subheadline)

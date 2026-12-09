@@ -5,12 +5,17 @@ import Combine                                         // ObservableObject و @P
 final class RootViewModel: ObservableObject {
     @Published private(set) var loggedInRole: UserRole?    // nil = شاشة الترحيب
     @Published private(set) var driverId: String?          // رمز السائق لما يكون الدور سائق
+    @Published var selectedTab = 0                         // التبويب الحالي — هنا عشان يبقى بعد تغيير اللغة (إعادة بناء الشاشات)
 
-    func logIn(as role: UserRole) { loggedInRole = role }  // ولي الأمر والمدرسة
+    func logIn(as role: UserRole) {                        // ولي الأمر والمدرسة
+        selectedTab = 0                                    // كل دخول يبدأ من التبويب الأول
+        loggedInRole = role
+    }
 
     // السائق: نحفظ رمزه عشان مساره يحمّل بياناته وحافلته
     func logInAsDriver(driverId: String) {
         self.driverId = driverId
+        selectedTab = 0                                    // كل دخول يبدأ من التبويب الأول
         loggedInRole = .driver
     }
 
@@ -21,5 +26,6 @@ final class RootViewModel: ObservableObject {
         #endif
         loggedInRole = nil
         driverId = nil
+        selectedTab = 0                                    // الدخول الجاي يبدأ من الأول
     }
 }

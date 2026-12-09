@@ -21,6 +21,7 @@ struct WelcomeView: View {
             }
             .background(Color.appBackground)
             .navigationDestination(isPresented: $viewModel.isShowingLogin) { loginDestination }
+            .toolbarRole(.editor)                          // زر الرجوع في شاشات الدخول سهم بس (بدون Back بلغة الجوال)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { LanguageToggleButton() }   // يغيّر اللغة قبل الدخول
             }
@@ -131,5 +132,5 @@ struct RoleOption: View {
 
 // المعاينة تشغّل التطبيق كامل عشان ينتقل بعد تسجيل الدخول
 #Preview {
-    RootView().previewEnvironment()
+    RootView(viewModel: RootViewModel()).previewEnvironment()
 }

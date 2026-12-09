@@ -11,7 +11,7 @@ struct SchoolSettingsView: View {
                 HStack(spacing: 14) {
                     IconCircle(systemName: "graduationcap.fill", color: .white, background: .brandPrimary, size: 50)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(MockData.schoolName).font(.headline)
+                        Text(MockData.schoolDisplayName).font(.headline)   // اسم المدرسة حسب اللغة
                         Text("رمز المدرسة: RYD-1024")
                             .font(.subheadline)
                             .foregroundStyle(Color.textSecondary)

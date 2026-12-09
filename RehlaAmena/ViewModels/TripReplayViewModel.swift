@@ -9,7 +9,8 @@ final class TripReplayViewModel: ObservableObject {
     @Published private(set) var isRunning = false          // الإعادة شغالة؟
     @Published var speedMultiplier = Config.TripReplay.defaultSpeedMultiplier   // التسريع (يتغير من الـ Picker)
     @Published private(set) var sentCount = 0              // كم تحديث وصل Firebase
-    @Published private(set) var errorMessage: String?      // آخر خطأ
+    @Published private(set) var lastError: Error?          // آخر خطأ — نحفظ الخطأ نفسه مو نصه
+    var errorMessage: String? { lastError?.localizedDescription }   // النص يترجم وقت العرض بلغة التطبيق الحالية
     @Published var selectedRoute = ReplayRoute.defaultSelection {   // المسار المختار (الرياض افتراضيًا)
         didSet { if selectedRoute != oldValue { loadTrip() } }  // تغيّر = نقرأ ملفه ونرجع لأول نقطة
     }
@@ -55,9 +56,9 @@ final class TripReplayViewModel: ObservableObject {
         do {
             points = try fileLoader(selectedRoute).loadTripPoints()   // ملف المسار المختار
             currentIndex = 0
-            errorMessage = nil
+            lastError = nil                            // ما فيه خطأ
         } catch {
-            errorMessage = error.localizedDescription  // رسالة TripFileError العربية
+            lastError = error                          // رسالة TripFileError تترجم وقت العرض
         }
     }
 
@@ -149,9 +150,9 @@ final class TripReplayViewModel: ObservableObject {
         do {
             try await tripService.updateTripLocation(update)
             sentCount += 1
-            errorMessage = nil
+            lastError = nil                            // ما فيه خطأ
         } catch {
-            errorMessage = error.localizedDescription
+            lastError = error                          // تترجم وقت العرض
         }
     }
 }

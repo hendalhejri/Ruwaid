@@ -13,21 +13,29 @@ enum MockData {
     static let schoolCoordinate = Coordinate(latitude: 24.7240, longitude: 46.6860)        // المدرسة
 
     static let leaderName = "محمد العتيبي"
+    static let leaderNameEn = "Mohammed Al-Otaibi"            // نفس الاسم بالإنجليزي
+    static var leaderDisplayName: String { L10n.display(arabic: leaderName, english: leaderNameEn) }   // حسب اللغة
     static let leaderPhone = "0551234567"
 
-    static let child = Child(
-        id: "student_mock",
-        name: "سارة أحمد",
-        initial: "س",
-        grade: "الصف الثالث الابتدائي",
-        shortGrade: "الصف الثالث",
-        school: "مدرسة النور الابتدائية",
-        bus: "رقم ١٢",
-        card: "مفعّلة · ٤٨٢١",
-        pickup: "المنزل · ٦:٤٠ ص"
-    )
+    // طفل احتياطي (لو ما لقينا الطفل المطلوب) — بنفس لغة التطبيق عشان ما يطلع خليط
+    static var child: Child {
+        let name = L10n.display(arabic: "سارة أحمد", english: "Sarah Ahmed")                     // الاسم حسب اللغة
+        return Child(
+            id: "student_mock",
+            name: name,
+            initial: String(name.prefix(1)),                                                         // س / S
+            grade: L10n.display(arabic: "الصف الثالث الابتدائي", english: "Grade 3 (Elementary)"),
+            shortGrade: L10n.display(arabic: "الصف الثالث", english: "Grade 3"),
+            school: schoolDisplayName,
+            bus: L10n.display(arabic: "رقم ١٢", english: "No. 12"),
+            card: L10n.display(arabic: "مفعّلة · ٤٨٢١", english: "Active · 4821"),
+            pickup: L10n.display(arabic: "المنزل · ٦:٤٠ ص", english: "Home · 6:40 AM")
+        )
+    }
 
     // بيانات المدرسة
     static let schoolName = "مدرسة النور الابتدائية"
+    static let schoolNameEn = "Al-Noor Primary School"         // نفس الاسم بالإنجليزي
+    static var schoolDisplayName: String { L10n.display(arabic: schoolName, english: schoolNameEn) }   // حسب اللغة
 
 }

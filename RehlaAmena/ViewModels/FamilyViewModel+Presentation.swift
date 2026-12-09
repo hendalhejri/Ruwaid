@@ -83,17 +83,17 @@ extension FamilyViewModel {
         let location: StudentLocation
     }
 
-    private static let morningStages = [
+    private static var morningStages: [TimelineStage] { [   // var: تنحسب كل مرة بلغة التطبيق الحالية (let كانت تنحفظ بلغة أول مرة)
         TimelineStage(title: L10n.tr("🚌 ركب"), location: .onBus),   // مترجم حسب لغة التطبيق
         TimelineStage(title: L10n.tr("🚌 نزل"), location: .offBus),   // مترجم حسب لغة التطبيق
         TimelineStage(title: L10n.tr("🏫 دخل المدرسة"), location: .atSchool)   // مترجم حسب لغة التطبيق
-    ]
+    ] }
 
-    private static let returnStages = [
+    private static var returnStages: [TimelineStage] { [   // نفس الشي لرحلة العودة
         TimelineStage(title: L10n.tr("🏫 طلع من المدرسة"), location: .offSchool),   // مترجم حسب لغة التطبيق
         TimelineStage(title: L10n.tr("🚌 ركب"), location: .onBusReturn),   // مترجم حسب لغة التطبيق
         TimelineStage(title: L10n.tr("🏠 وصل البيت"), location: .home)   // مترجم حسب لغة التطبيق
-    ]
+    ] }
 
     private func isAbsentToday(_ id: String) -> Bool {
         absences.contains { $0.record.studentId == id && $0.record.date == DayFormatter.today }
@@ -172,7 +172,7 @@ extension FamilyViewModel {
 
     // MARK: - قائد المركبة
 
-    var leaderName: String { leader?.displayName ?? MockData.leaderName }                 // البيانات التجريبية لين يتحمّل
+    var leaderName: String { leader?.displayName ?? MockData.leaderDisplayName }                 // البيانات التجريبية لين يتحمّل
     var leaderInitial: String { String(leaderName.prefix(1)) }
     var leaderCallURL: URL { leader?.phone.flatMap { ContactLinks.call($0) } ?? ContactLinks.callLeader }           // اتصال
     var leaderMessageURL: URL { leader?.phone.flatMap { ContactLinks.message($0) } ?? ContactLinks.messageLeader }  // رسالة SMS

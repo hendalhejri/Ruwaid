@@ -451,7 +451,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ of %@"
+            "value" : "%@/%@"
           }
         }
       }
@@ -704,7 +704,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "🏠 Arrived home"
+            "value" : "🏠 Home"
           }
         }
       }
@@ -737,7 +737,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "🏫 Entered school"
+            "value" : "🏫 At school"
           }
         }
       }
@@ -770,7 +770,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "🏫 Left school"
+            "value" : "🏫 Left"
           }
         }
       }
@@ -2831,7 +2831,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Need attention"
+            "value" : "Attention"
           }
         }
       }
@@ -3305,7 +3305,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Present today"
+            "value" : "Present"
           }
         }
       }
@@ -4041,7 +4041,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Students on buses"
+            "value" : "On buses"
           }
         }
       }
@@ -4220,7 +4220,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Absent today"
+            "value" : "Absent"
           }
         }
       }
@@ -4236,7 +4236,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Absent today"
+            "value" : "Absent"
           }
         }
       }
@@ -5647,6 +5647,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruwaid"
+          }
+        }
+      }
+    },
+    "%@ ← %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ← %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → %@"
           }
         }
       }

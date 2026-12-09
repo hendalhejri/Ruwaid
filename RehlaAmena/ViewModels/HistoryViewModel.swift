@@ -46,7 +46,7 @@ final class HistoryViewModel: ObservableObject {
             return HistoryTrip(label: L10n.tr("الذهاب"), value: L10n.tr("لم تبدأ بعد"), status: .pending)   // مترجم حسب لغة التطبيق
         }
         let arrived = timeline.transitions.first { $0.to == .atSchool }
-        let value = "\(time(boarded.timestamp)) ← \(arrived.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))"   // مترجم حسب لغة التطبيق
+        let value = L10n.tr("\(time(boarded.timestamp)) ← \(arrived.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))")   // السهم يتبع الاتجاه: ← بالعربي، → بالإنجليزي
         return HistoryTrip(label: L10n.tr("الذهاب"), value: value, status: arrived != nil ? .done : .pending)   // مترجم حسب لغة التطبيق
     }
 
@@ -56,7 +56,7 @@ final class HistoryViewModel: ObservableObject {
             return HistoryTrip(label: L10n.tr("العودة"), value: L10n.tr("لم تبدأ بعد"), status: .pending)   // مترجم حسب لغة التطبيق
         }
         let home = timeline.transitions.first { $0.to == .home }
-        let value = "\(time(left.timestamp)) ← \(home.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))"   // مترجم حسب لغة التطبيق
+        let value = L10n.tr("\(time(left.timestamp)) ← \(home.map { time($0.timestamp) } ?? L10n.tr("لم يصل بعد"))")   // السهم يتبع الاتجاه: ← بالعربي، → بالإنجليزي
         return HistoryTrip(label: L10n.tr("العودة"), value: value, status: home != nil ? .done : .pending)   // مترجم حسب لغة التطبيق
     }
 

@@ -3,7 +3,7 @@ import SwiftUI                                         // إطار بناء ال
 // نقطة بداية التطبيق: أول شي يشتغل لما ينفتح التطبيق
 @main
 struct RehlaAmenaApp: App {
-    @AppStorage(AppLanguage.storageKey) private var language: AppLanguage = AppLanguage.defaultLanguage   // اللغة المختارة (عربي افتراضيًا)
+    @StateObject private var root = RootViewModel()   // حالة الدخول والتبويب الحالي: تعيش طول عمر التطبيق، فتغيير اللغة ما يطلّع المستخدم
 
     init() {
         NotificationPresentationDelegate.shared.install()   // التنبيه يطلع كبانر حتى والتطبيق مفتوح (willPresent)
@@ -11,9 +11,7 @@ struct RehlaAmenaApp: App {
 
     var body: some Scene {
         WindowGroup {                                  // نافذة التطبيق الرئيسية
-            RootView()                                 // الشاشة الجذرية تقرر وش يظهر (الترحيب أو حساب ولي الأمر أو المدرسة)
-                .environment(\.layoutDirection, language.layoutDirection)   // العربي من اليمين لليسار، والإنجليزي من اليسار لليمين
-                .environment(\.locale, language.locale)                     // ترجمة Text والتواريخ والأرقام حسب اللغة
+            RootView(viewModel: root)                  // الشاشة الجذرية: تطبّق اللغة وتقرر وش يظهر (الترحيب أو حساب ولي الأمر أو المدرسة)
         }
     }
 }
