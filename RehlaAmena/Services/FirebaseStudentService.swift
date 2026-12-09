@@ -43,6 +43,7 @@ final class FirebaseStudentService: StudentDirectory {
 // شكل الطالب في Firebase: grade ينحفظ رقم (2)، والمعرّفات ممكن تكون أرقام أو نصوص
 private struct FirebaseStudentRecord: Decodable {
     let name: String                                   // الاسم
+    let nameEn: String?                                // الاسم بالإنجليزي (اختياري)
     let parentId: FlexibleString                       // ولي الأمر
     let busId: FlexibleString                          // الحافلة
     let stopId: FlexibleString?                        // المحطة (اختياري)
@@ -61,6 +62,7 @@ private struct FirebaseStudentRecord: Decodable {
                        gender: gender,
                        schoolId: schoolId?.value,
                        tagId: tagId,
-                       status: status)
+                       status: status,
+                       nameEn: nameEn)                 // الاسم بالإنجليزي
     }
 }

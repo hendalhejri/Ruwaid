@@ -424,6 +424,7 @@
 				DEVELOPMENT_TEAM = U57PD88GPP;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
+				INFOPLIST_KEY_NSPrincipalClass = ArabicBaselineObserver;
 				PRODUCT_BUNDLE_IDENTIFIER = com.graduation.rehlaamena.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -446,6 +447,7 @@
 				DEVELOPMENT_TEAM = U57PD88GPP;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
+				INFOPLIST_KEY_NSPrincipalClass = ArabicBaselineObserver;
 				PRODUCT_BUNDLE_IDENTIFIER = com.graduation.rehlaamena.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

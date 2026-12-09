@@ -13,7 +13,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     // اللغة المختارة الحين (قيمة غريبة أو ما فيه قيمة = عربي)
     static var current: AppLanguage {
-        UserDefaults.standard.string(forKey: storageKey).flatMap(AppLanguage.init(rawValue:)) ?? defaultLanguage
+        from(storedValue: UserDefaults.standard.string(forKey: storageKey))   // القيمة المحفوظة → اللغة
+    }
+
+    // القيمة المحفوظة → اللغة: ما فيه قيمة أو قيمة غريبة = عربي (منفصلة عشان تنختبر بدون حالة المحاكي)
+    static func from(storedValue: String?) -> AppLanguage {
+        storedValue.flatMap(AppLanguage.init(rawValue:)) ?? defaultLanguage
     }
 
     // locale الواجهة والتنسيق: العربي بأرقام عربية (نفس القديم بالضبط)، والإنجليزي بأرقام إنجليزية
@@ -62,6 +67,13 @@ enum L10n {
         let text = String(localized: resource.defaultValue, table: resource.table,
                           bundle: languageBundle, locale: interpolationLocale)   // بدون ترجمة = العربي كما هو
         return String(text.filter { !isolationMarks.contains($0) })              // نفس النص القديم بدون العلامات المخفية
+    }
+
+    // الدالة الوحيدة لعرض اسم أو لوحة من Firebase: الإنجليزي لما اللغة en وفيه قيمة، وإلا العربي كما هو
+    static func display(arabic: String, english: String?) -> String {
+        guard AppLanguage.current == .en,                                   // الواجهة إنجليزي
+              let english, !english.trimmingCharacters(in: .whitespaces).isEmpty else { return arabic }   // الحقل فاضي = العربي
+        return english                                                      // nameEn / plateEn
     }
 
     // نص من ثابت (مثل Config.Notifications.title) — المفتاح هو النص العربي نفسه

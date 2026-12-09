@@ -137,7 +137,7 @@ extension DriverSessionViewModel {
         guard let student = roster[absence.record.studentId] else { return nil }   // طالب حافلتي فقط
         return DriverAlert(id: absence.id,
                            kind: .absence,
-                           studentName: student.name,
+                           studentName: student.displayName,   // الاسم/اللوحة حسب اللغة
                            occurredAt: Date(millisecondsSince1970: absence.record.createdAt),
                            absenceDate: absence.record.date,
                            isFemale: student.isFemale)
@@ -147,7 +147,7 @@ extension DriverSessionViewModel {
         let student = roster[event.record.studentId]                              // nil لو حساس الوزن بدون هوية معروفة
         return DriverAlert(id: event.id,
                     kind: event.record.type == .anomaly ? .anomaly : .childLeftOnBus,
-                    studentName: student?.name ?? DriverAlertText.unknownStudentName,
+                    studentName: student?.displayName ?? DriverAlertText.unknownStudentName,
                     occurredAt: Date(millisecondsSince1970: event.record.timestamp),
                     absenceDate: nil,
                     checkpoint: event.record.checkpoint,

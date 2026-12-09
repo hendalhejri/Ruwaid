@@ -5,14 +5,14 @@ extension DriverSessionViewModel {
 
     // MARK: - الرئيسية
 
-    // "حافلة رقم ١٢" لو فيه رقم، أو "حافلة أ ب ج 1001" من اللوحة، أو busId نفسه
+    // "حافلة رقم ١٢" لو فيه رقم، أو "حافلة أ ب ح 1001" من اللوحة، أو busId نفسه
     var busNumberText: String {
         if let number = bus?.number { return L10n.tr("حافلة رقم \(number)") }   // مترجم حسب لغة التطبيق
-        if let plate = bus?.plate { return L10n.tr("حافلة \(plate)") }   // مترجم حسب لغة التطبيق
+        if let plate = bus?.displayPlate { return L10n.tr("حافلة \(plate)") }   // مترجم حسب لغة التطبيق
         return busId.map { L10n.tr("حافلة \($0)") } ?? ""   // مترجم حسب لغة التطبيق
     }
     var schoolName: String { resolvedSchoolName ?? bus?.schoolName ?? "" }   // من /data/schools أو من الحافلة
-    var driverName: String { driver?.name ?? L10n.tr("قائد المركبة") }                 // اسم السائق (أو وصف عام لو الاسم ناقص في Firebase)
+    var driverName: String { driver?.displayName ?? L10n.tr("قائد المركبة") }                 // اسم السائق (أو وصف عام لو الاسم ناقص في Firebase)
     var driverPhone: String { driver?.phone ?? "" }                           // جواله
 
     var absentTodayCount: Int { students.filter(\.isAbsentToday).count }      // الغائبين اليوم
@@ -69,13 +69,13 @@ extension DriverSessionViewModel {
             ? (title: GenderedWords(isFemale: student.isFemale).absentToday, kind: EventKind.info)
             : timeline.location.status(isFemale: student.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
         return DriverStudent(id: id,
-                             name: student.name,
+                             name: student.displayName,   // الاسم/اللوحة حسب اللغة
                              grade: student.grade.map(Self.displayGrade),
                              stopName: stopNames[student.stopId],                      // الاسم من /data/stops
                              isAbsentToday: isAbsent,
                              locationTitle: status.title,
                              locationKind: status.kind,
-                             parentName: parent?.name,
+                             parentName: parent?.displayName,   // الاسم/اللوحة حسب اللغة
                              parentPhone: parent?.phone)
     }
 

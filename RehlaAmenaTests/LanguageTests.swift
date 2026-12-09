@@ -26,12 +26,13 @@ final class LanguageTests: XCTestCase {
     // MARK: - الاختيار
 
     func testDefaultLanguageIsArabicRightToLeft() {
-        UserDefaults.standard.removeObject(forKey: AppLanguage.storageKey)            // أول تشغيل
-        XCTAssertEqual(AppLanguage.current, .ar, "العربي هو الافتراضي")
+        XCTAssertEqual(AppLanguage.from(storedValue: nil), .ar, "أول تشغيل (ما فيه قيمة) = عربي")
+        XCTAssertEqual(AppLanguage.from(storedValue: "xx"), .ar, "قيمة غير معروفة = عربي")
+        XCTAssertEqual(AppLanguage.from(storedValue: "en"), .en)
         XCTAssertEqual(AppLanguage.ar.layoutDirection, .rightToLeft)
         XCTAssertEqual(AppLanguage.en.layoutDirection, .leftToRight)
-        UserDefaults.standard.set("xx", forKey: AppLanguage.storageKey)               // قيمة غريبة
-        XCTAssertEqual(AppLanguage.current, .ar, "قيمة غير معروفة = عربي")
+        use(.en)                                                                      // القيمة المحفوظة فعلًا تنقرى
+        XCTAssertEqual(AppLanguage.current, .en)
     }
 
     // MARK: - التبديل يغيّر النص

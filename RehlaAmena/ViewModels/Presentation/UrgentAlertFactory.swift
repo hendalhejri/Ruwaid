@@ -5,7 +5,7 @@ enum UrgentAlertFactory {
 
     // ولي الأمر: باسم طفله الأول وبتصريف جنسه
     static func parentAlert(for type: TripEventType, child: StudentProfile, lateMinutes: Int? = nil) -> AttentionAlert {
-        let firstName = child.name.components(separatedBy: " ").first ?? child.name
+        let firstName = child.displayName.components(separatedBy: " ").first ?? child.displayName   // الاسم حسب اللغة
         return AttentionAlert(icon: type.simulatorIcon,
                               title: type.notificationMessage(childName: firstName, isFemale: child.isFemale, lateMinutes: lateMinutes),
                               detail: detail(for: type),
@@ -16,7 +16,7 @@ enum UrgentAlertFactory {
 
     // المدرسة: الاسم الكامل والحافلة
     static func schoolAlert(for type: TripEventType, student: StudentProfile?, busLabel: String, lateMinutes: Int? = nil) -> AttentionAlert {
-        let name = student?.name ?? L10n.tr("طالب غير معروف (حساس الوزن)")     // التصعيد بسبب وزن بدون طالب معروف
+        let name = student?.displayName ?? L10n.tr("طالب غير معروف (حساس الوزن)")     // التصعيد بسبب وزن بدون طالب معروف
         return AttentionAlert(icon: type.simulatorIcon,
                               title: type.notificationMessage(childName: name, isFemale: student?.isFemale ?? false, lateMinutes: lateMinutes),
                               detail: L10n.tr("حافلة \(busLabel) · \(detail(for: type))"),   // مترجم حسب لغة التطبيق

@@ -124,13 +124,13 @@ final class EventSimulatorViewModel: ObservableObject {
     private func parentTargets() async throws -> [SimulatorTarget] {
         guard let ownChild = try await family.children(ofParent: MockData.currentParentId).first else { return [] }
         var targets = [SimulatorTarget(id: ownChild.id, profile: ownChild.profile,
-                                       title: L10n.tr("\(ownChild.profile.name) — طفلك"),   // مترجم حسب لغة التطبيق
+                                       title: L10n.tr("\(ownChild.profile.displayName) — طفلك"),   // مترجم حسب لغة التطبيق
                                        hint: L10n.tr("المفروض يطلع تنبيه خلال ثواني"))]   // مترجم حسب لغة التطبيق
         if let other = try await studentDirectory.students(onBus: ownChild.profile.busId)
             .sorted(by: { $0.value.name < $1.value.name })
             .first(where: { $0.value.parentId != MockData.currentParentId }) {
             targets.append(SimulatorTarget(id: other.key, profile: other.value,
-                                           title: L10n.tr("\(other.value.name) — طفل ولي أمر آخر (اختبار)"),   // مترجم حسب لغة التطبيق
+                                           title: L10n.tr("\(other.value.displayName) — طفل ولي أمر آخر (اختبار)"),   // مترجم حسب لغة التطبيق
                                            hint: L10n.tr("المفروض ما يطلع تنبيه، لأن الطفل مو لك")))   // مترجم حسب لغة التطبيق
         }
         return targets
@@ -141,13 +141,13 @@ final class EventSimulatorViewModel: ObservableObject {
         var targets: [SimulatorTarget] = []
         if let currentBusId, let student = try await firstStudent(onBus: currentBusId) {
             targets.append(SimulatorTarget(id: student.id, profile: student.profile,
-                                           title: L10n.tr("\(student.profile.name) — في حافلتك"),   // مترجم حسب لغة التطبيق
+                                           title: L10n.tr("\(student.profile.displayName) — في حافلتك"),   // مترجم حسب لغة التطبيق
                                            hint: L10n.tr("المفروض يوصلك التنبيه")))   // مترجم حسب لغة التطبيق
         }
         if let otherBusId = try await driverDirectory.allBuses().keys.sorted().first(where: { $0 != currentBusId }),
            let student = try await firstStudent(onBus: otherBusId) {
             targets.append(SimulatorTarget(id: student.id, profile: student.profile,
-                                           title: L10n.tr("\(student.profile.name) — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)"),   // مترجم حسب لغة التطبيق
+                                           title: L10n.tr("\(student.profile.displayName) — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)"),   // مترجم حسب لغة التطبيق
                                            hint: L10n.tr("المفروض ما يوصلك شي، لأن الطالب مو في حافلتك")))   // مترجم حسب لغة التطبيق
         }
         return targets
@@ -168,7 +168,7 @@ final class EventSimulatorViewModel: ObservableObject {
         guard let target = selectedTarget else { return }
         perform(success: nil) {
             let outcome = try await self.recorder.record(self.newPass(for: target.id, target.profile, checkpoint, direction))
-            self.statusMessage = self.describe(outcome, name: target.profile.name, checkpoint: checkpoint)
+            self.statusMessage = self.describe(outcome, name: target.profile.displayName, checkpoint: checkpoint)
         }
     }
 
@@ -185,7 +185,7 @@ final class EventSimulatorViewModel: ObservableObject {
             for detected in PassDirectionDetector().passes(from: reads) {
                 guard let student = pair.first(where: { $0.id == detected.studentId }) else { continue }
                 let outcome = try await self.recorder.record(self.newPass(for: student.id, student.profile, .busDoor, detected.direction))
-                results.append(self.describe(outcome, name: student.profile.name, checkpoint: .busDoor))
+                results.append(self.describe(outcome, name: student.profile.displayName, checkpoint: .busDoor))
             }
             self.statusMessage = results.joined(separator: "\n")
         }
@@ -275,7 +275,7 @@ final class EventSimulatorViewModel: ObservableObject {
         guard let target = selectedTarget else { return }
         let report = AbsenceReport(studentId: target.id, busId: target.profile.busId, date: DayFormatter.today,
                                    tripName: "الذهاب والعودة", reason: "")
-        perform(success: L10n.tr("انسجّل غياب: \(target.profile.name)")) {   // مترجم حسب لغة التطبيق
+        perform(success: L10n.tr("انسجّل غياب: \(target.profile.displayName)")) {   // مترجم حسب لغة التطبيق
             try await self.absenceRegistry.submit(report)
         }
     }

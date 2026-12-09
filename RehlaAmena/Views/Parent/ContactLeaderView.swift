@@ -58,7 +58,7 @@ struct ContactLeaderView: View {
                 .font(.caption)
                 .foregroundStyle(Color.textSecondary)
             ForEach(family.quickMessages, id: \.self) { message in
-                QuickMessageRow(text: message) { viewModel.send(message, senderName: family.parentName) }
+                QuickMessageRow(text: message) { viewModel.send(message, senderName: family.parentNameForMessages) }
             }
         }
     }

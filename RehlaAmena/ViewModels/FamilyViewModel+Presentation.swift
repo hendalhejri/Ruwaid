@@ -5,7 +5,8 @@ extension FamilyViewModel {
 
     // MARK: - ولي الأمر
 
-    var parentName: String { parent?.name ?? "" }                         // "ناصر العبدالله (وهمي)"
+    var parentName: String { parent?.displayName ?? "" }                  // "ناصر العبدالله" / "Nasser Al-Abdullah" للعرض
+    var parentNameForMessages: String { parent?.name ?? "" }               // الاسم العربي كما في Firebase — يروح مع رسائل القائد (بيانات)
     var parentPhone: String { parent?.phone ?? "" }                       // جواله
 
     // MARK: - الأطفال
@@ -20,12 +21,12 @@ extension FamilyViewModel {
     private func makeChild(_ child: IdentifiedStudent) -> Child {
         let profile = child.profile
         return Child(id: child.id,
-                     name: profile.name,
-                     initial: String(profile.name.prefix(1)),                          // الحرف الأول
+                     name: profile.displayName,   // الاسم/اللوحة حسب اللغة
+                     initial: String(profile.displayName.prefix(1)),                   // الحرف الأول من الاسم المعروض (س / S)
                      grade: L10n.tr("\(Self.gradeName(profile.grade)) الابتدائي"),              // "الصف الثاني الابتدائي"
                      shortGrade: Self.gradeName(profile.grade),                        // "الصف الثاني"
                      school: profile.schoolId.flatMap { schoolNames[$0] } ?? "",
-                     bus: buses[profile.busId]?.plate ?? profile.busId,                // لوحة الحافلة
+                     bus: buses[profile.busId]?.displayPlate ?? profile.busId,         // لوحة الحافلة حسب اللغة
                      card: profile.tagId.map { L10n.tr("مفعّلة · \($0)") } ?? L10n.tr("غير مسجّلة"),     // بطاقة UHF
                      pickup: stopNames[profile.stopId] ?? "")                          // اسم الحي
     }
@@ -124,7 +125,7 @@ extension FamilyViewModel {
 
     private func makePassRow(_ transition: LocationTransition, child: StudentProfile) -> TripEvent {
         TripEvent(icon: transition.iconName,
-                  title: transition.message(childName: Self.firstName(child.name), isFemale: child.isFemale),
+                  title: transition.message(childName: Self.firstName(child.displayName), isFemale: child.isFemale),
                   detail: transition.detail,
                   time: Date(millisecondsSince1970: transition.timestamp).arabicShortTime,
                   kind: transition.to == .offBus || transition.to == .offSchool ? .info : .safe)
@@ -134,7 +135,7 @@ extension FamilyViewModel {
     private func makeAlertRow(_ event: IdentifiedTripEvent, child: StudentProfile, isResolved: Bool) -> TripEvent {
         let type = event.record.type
         return TripEvent(icon: type.simulatorIcon,
-                         title: type.notificationMessage(childName: Self.firstName(child.name), isFemale: child.isFemale,
+                         title: type.notificationMessage(childName: Self.firstName(child.displayName), isFemale: child.isFemale,
                                                          lateMinutes: event.record.lateMinutes),
                          detail: isResolved ? L10n.tr("✅ تم الحل") : L10n.tr("أبلغنا المدرسة"),   // مترجم حسب لغة التطبيق
                          time: Date(millisecondsSince1970: event.record.timestamp).arabicShortTime,
@@ -171,7 +172,7 @@ extension FamilyViewModel {
 
     // MARK: - قائد المركبة
 
-    var leaderName: String { leader?.name ?? MockData.leaderName }                 // البيانات التجريبية لين يتحمّل
+    var leaderName: String { leader?.displayName ?? MockData.leaderName }                 // البيانات التجريبية لين يتحمّل
     var leaderInitial: String { String(leaderName.prefix(1)) }
     var leaderCallURL: URL { leader?.phone.flatMap { ContactLinks.call($0) } ?? ContactLinks.callLeader }           // اتصال
     var leaderMessageURL: URL { leader?.phone.flatMap { ContactLinks.message($0) } ?? ContactLinks.messageLeader }  // رسالة SMS
@@ -180,7 +181,7 @@ extension FamilyViewModel {
     // رسائل سريعة للقائد باسم الطفل الأول وبتصريف جنسه
     var quickMessages: [String] {
         guard let child = children.first else { return [] }
-        let name = child.profile.name.components(separatedBy: " ").first ?? child.profile.name
+        let name = child.profile.displayName.components(separatedBy: " ").first ?? child.profile.displayName
         let isFemale = child.profile.isFemale
         return [
             isFemale ? L10n.tr("\(name) ستتأخر ٥ دقائق") : L10n.tr("\(name) سيتأخر ٥ دقائق"),   // الجملة كاملة حسب الجنس

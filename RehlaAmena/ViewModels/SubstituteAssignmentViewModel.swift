@@ -49,17 +49,17 @@ final class SubstituteAssignmentViewModel: ObservableObject {
     private var selectedBus: BusProfile? { buses.first { $0.id == selectedBusId }?.profile }
 
     func busLabel(for bus: (id: String, profile: BusProfile)) -> String {
-        bus.profile.plate ?? bus.profile.number ?? bus.id             // اللوحة أو الرقم أو المفتاح
+        bus.profile.displayPlate ?? bus.profile.number ?? bus.id      // اللوحة (حسب اللغة) أو الرقم أو المفتاح
     }
 
     var assignButtonTitle: String {
-        L10n.tr("تكليف \(substituteDriver?.profile.name ?? L10n.tr("السائق البديل"))")   // مترجم حسب لغة التطبيق
+        L10n.tr("تكليف \(substituteDriver?.profile.displayName ?? L10n.tr("السائق البديل"))")   // مترجم حسب لغة التطبيق
     }
 
     // التكليف الحالي للحافلة المختارة
     var currentAssignmentText: String {
         guard let substitute = selectedBus?.substitute, !substitute.driverId.isEmpty else { return L10n.tr("لا يوجد سائق بديل لهذه الحافلة") }   // مترجم حسب لغة التطبيق
-        let name = drivers.first { $0.id == substitute.driverId }?.profile.name ?? substitute.driverId
+        let name = drivers.first { $0.id == substitute.driverId }?.profile.displayName ?? substitute.driverId
         return L10n.tr("مكلّف: \(name) من \(DayFormatter.displayText(for: substitute.from)) حتى \(DayFormatter.displayText(for: substitute.to))")   // مترجم حسب لغة التطبيق
     }
 
@@ -78,7 +78,7 @@ final class SubstituteAssignmentViewModel: ObservableObject {
         let assignment = SubstituteAssignment(driverId: driver.id,
                                               from: DayFormatter.today,
                                               to: DayFormatter.string(daysFromToday: duration.extraDays))
-        run(success: L10n.tr("تم تكليف \(driver.profile.name ?? driver.id)")) {   // مترجم حسب لغة التطبيق
+        run(success: L10n.tr("تم تكليف \(driver.profile.displayName ?? driver.id)")) {   // مترجم حسب لغة التطبيق
             try await self.driverDirectory.setSubstitute(assignment, forBus: busId)
             try await self.reload()
         }

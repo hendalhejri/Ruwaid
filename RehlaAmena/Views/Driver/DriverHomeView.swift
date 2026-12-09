@@ -67,7 +67,7 @@ private struct DriverGreeting: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("صباح الخير، \(name)")
+            Text(TimeGreeting.text(for: name))         // صباح الخير قبل ١٢ الظهر، ومساء الخير بعدها
                 .font(.title2.bold())
                 .foregroundStyle(Color.textPrimary)
             Text(Date.now.arabicFullDay)

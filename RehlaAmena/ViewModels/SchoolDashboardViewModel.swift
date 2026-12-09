@@ -59,7 +59,7 @@ final class SchoolDashboardViewModel: ObservableObject {
         do {
             students = try await studentDirectory.allStudents()
             buses = try await driverDirectory.allBuses()
-            driverNames = Dictionary(uniqueKeysWithValues: try await driverDirectory.allDrivers().map { ($0.id, $0.profile.name ?? $0.id) })
+            driverNames = Dictionary(uniqueKeysWithValues: try await driverDirectory.allDrivers().map { ($0.id, $0.profile.displayName ?? $0.id) })
             passes = try await checkpointLog.fetchRecentPasses()
             absentTodayIds = Set(try await absenceRegistry.fetchAbsences(forStudents: Set(students.keys))
                 .filter { $0.record.date == DayFormatter.today }.map(\.record.studentId))
@@ -119,10 +119,10 @@ final class SchoolDashboardViewModel: ObservableObject {
             ? (title: GenderedWords(isFemale: profile.isFemale).absentToday, kind: EventKind.info)
             : timeline.location.status(isFemale: profile.isFemale, arrivedHomeToday: !timeline.transitions.isEmpty)
         let parent = parents[profile.parentId]   // بيانات ولي الأمر لو وصلت (قد تكون لسه ما تحمّلت)
-        return Student(id: id, name: profile.name,
+        return Student(id: id, name: profile.displayName,   // الاسم/اللوحة حسب اللغة
                        grade: FamilyViewModel.gradeOrdinal(profile.grade),   // الرتبة مباشرة: نفس الناتج العربي ويشتغل بالإنجليزي
                        bus: busLabel(profile.busId), statusTitle: status.title, statusKind: status.kind,
-                       parentName: parent?.name, parentPhone: parent?.phone)
+                       parentName: parent?.displayName, parentPhone: parent?.phone)
     }
 
     // MARK: - التنبيهات
@@ -149,7 +149,7 @@ final class SchoolDashboardViewModel: ObservableObject {
             let atSchool = rows.keys.filter { location(of: $0).location == .atSchool }.count
             let total = profile.studentCount ?? rows.count
             let driverId = assignmentResolver.activeDriverId(of: profile, today: DayFormatter.today)
-            return Bus(number: profile.plate ?? busId,
+            return Bus(number: profile.displayPlate ?? busId,   // الاسم/اللوحة حسب اللغة
                        leader: driverId.flatMap { driverNames[$0] } ?? "—",
                        area: rows.first.map { _ in L10n.tr("\(rows.count) طالب") } ?? "",   // مترجم حسب لغة التطبيق
                        onBoard: onBoard,
@@ -166,7 +166,7 @@ final class SchoolDashboardViewModel: ObservableObject {
     var totalStudentsCount: Int { students.count }
     var absentTodayCount: Int { absentTodayIds.count }   // عدد الغائبين اليوم (لخانة ملخص اليوم عند المدرسة)
 
-    private func busLabel(_ busId: String) -> String { buses[busId]?.plate ?? busId }
+    private func busLabel(_ busId: String) -> String { buses[busId]?.displayPlate ?? busId }
     private func isToday(_ milliseconds: Double) -> Bool {
         DayFormatter.string(from: Date(millisecondsSince1970: milliseconds)) == DayFormatter.today
     }

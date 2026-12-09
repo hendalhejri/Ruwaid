@@ -47,7 +47,7 @@ private struct HomeHeader: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text("صباح الخير، \(parentName)")
+                Text(TimeGreeting.text(for: parentName))   // صباح الخير قبل ١٢ الظهر، ومساء الخير بعدها
                     .font(.title2.bold())
                     .foregroundStyle(Color.textPrimary)
                 Text(Date.now.arabicFullDay)

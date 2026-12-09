@@ -9,4 +9,7 @@ struct StudentProfile {
     var schoolId: String? = nil                        // مدرسته (اسمها في /data/schools)
     var tagId: String? = nil                           // رقم بطاقة UHF
     var status: String? = nil                          // home | onBus | atSchool (يكتبها ESP32)
+    var nameEn: String? = nil                          // الاسم بالإنجليزي (اختياري) — لعرض الواجهة الإنجليزية بس
+
+    var displayName: String { L10n.display(arabic: name, english: nameEn) }   // الاسم المعروض حسب اللغة
 }

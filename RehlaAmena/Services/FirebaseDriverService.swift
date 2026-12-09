@@ -64,10 +64,12 @@ final class FirebaseDriverService: DriverDirectory {
 private struct FirebaseDriverRecord: Decodable {
     let code: FlexibleString                           // 1001 أو "1001"
     let name: String?                                  // اختياري
+    let nameEn: String?                                // الاسم بالإنجليزي (اختياري)
     let phone: FlexibleString?                         // اختياري (ممكن ينحفظ رقم)
     let isSubstitute: Bool?                            // true للسائق الاحتياطي، وناقص للباقين
 
     var profile: DriverProfile {
-        DriverProfile(code: code.value, name: name, phone: phone?.value, isSubstitute: isSubstitute ?? false)
+        DriverProfile(code: code.value, name: name, phone: phone?.value, isSubstitute: isSubstitute ?? false,
+                      nameEn: nameEn)                                 // الاسم بالإنجليزي
     }
 }
