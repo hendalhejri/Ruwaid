@@ -61,17 +61,21 @@ struct WelcomeView: View {
 private struct WelcomeHeader: View {
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 34))
-                .foregroundStyle(Color.safe)
+            // شعار التطبيق الحقيقي (AppLogo) بدل أيقونة القفل، بزوايا دائرية ونفس دائرة الخلفية البيضاء
+            Image("AppLogo")
+                .resizable()
+                .scaledToFit()
                 .frame(width: 80, height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 80 * 0.22))   // زوايا دائرية ≈ ٢٢٪ من الحجم
                 .background(.white, in: Circle())
                 .padding(20)
                 .background(.white.opacity(0.08), in: Circle())
-            Text("رحلة آمنة")
+            // اسم التطبيق الظاهر (رويد) بدل "رحلة آمنة" — من ملف الثوابت Config
+            Text(WelcomeHeaderText.appName)                  // "رويد" / "Ruwaid" حسب اللغة
                 .font(.largeTitle.bold())
                 .foregroundStyle(.white)
-            Text("اطمئن على طفلك من البيت إلى المدرسة")
+            // الوصف الجديد تحت اسم التطبيق — من ملف الثوابت Config
+            Text(WelcomeHeaderText.subtitle)                 // الوصف مترجم حسب اللغة
                 .foregroundStyle(.white.opacity(0.75))
         }
         .frame(maxWidth: .infinity)

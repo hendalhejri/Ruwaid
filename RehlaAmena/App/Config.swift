@@ -125,6 +125,12 @@ enum Config {
         static let title = "رحلة آمنة"                     // عنوان كل تنبيه (اسم التطبيق)
     }
 
+    // نصوص شاشة الترحيب (اختيار نوع الحساب)
+    enum Welcome {
+        static let appName = "رويد"                        // اسم التطبيق الظاهر (نفس CFBundleDisplayName)
+        static let subtitle = "رحلة آمنة من الباب إلى الباب"  // الوصف تحت اسم التطبيق
+    }
+
     // قيم تظهر في نسخة التطوير (DEBUG) فقط
     enum Debug {
         static let sampleDriverCodes = ["1001", "1002", "1003", "1004 (بديل)"]   // رموز السائقين التجريبية (1004 = البديل)

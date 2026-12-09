@@ -1,6 +1,93 @@
 {
   "sourceLanguage" : "ar",
   "strings" : {
+    "%@ — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — another bus (test: you shouldn't get an alert)"
+          }
+        }
+      }
+    },
+    "%@ — طفل ولي أمر آخر (اختبار)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — طفل ولي أمر آخر (اختبار)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — another parent's child (test)"
+          }
+        }
+      }
+    },
+    "%@ — طفلك" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — طفلك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — your child"
+          }
+        }
+      }
+    },
+    "%@ — في حافلتك" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — في حافلتك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — on your bus"
+          }
+        }
+      }
+    },
+    "%@ · %@" : {
+      "shouldTranslate" : false
+    },
+    "%@ · باص %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · باص %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Bus %@"
+          }
+        }
+      }
+    },
     "%@ %@ الباص" : {
       "localizations" : {
         "ar" : {
@@ -125,25 +212,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%2$@ %1$@ school but didn't %3$@ the bus"
-          }
-        }
-      }
-    },
-    "%@ · %@" : {
-      "shouldTranslate" : false
-    },
-    "%@ · باص %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · باص %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Bus %@"
           }
         }
       }
@@ -436,74 +504,6 @@
         }
       }
     },
-    "%@ — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — حافلة ثانية (اختبار: لازم ما يوصلك تنبيه)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — another bus (test: you shouldn't get an alert)"
-          }
-        }
-      }
-    },
-    "%@ — طفل ولي أمر آخر (اختبار)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — طفل ولي أمر آخر (اختبار)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — another parent's child (test)"
-          }
-        }
-      }
-    },
-    "%@ — طفلك" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — طفلك"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — your child"
-          }
-        }
-      }
-    },
-    "%@ — في حافلتك" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — في حافلتك"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ — on your bus"
-          }
-        }
-      }
-    },
     "%lld طالب" : {
       "localizations" : {
         "ar" : {
@@ -520,7 +520,378 @@
         }
       }
     },
+    "••••" : {
+      "shouldTranslate" : false
+    },
+    "••••••••" : {
+      "shouldTranslate" : false
+    },
     "+966" : {
+      "shouldTranslate" : false
+    },
+    "⏩ تجاوز المهلة الآن (تصعيد، نزل وما دخل…)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏩ تجاوز المهلة الآن (تصعيد، نزل وما دخل…)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⏩ Skip the timeout now (escalation, missed entry…)"
+          }
+        }
+      }
+    },
+    "⚖️ المقاعد: ٢٥ كجم (اضغط لتفريغها)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚖️ المقاعد: ٢٥ كجم (اضغط لتفريغها)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚖️ Seats: 25 kg (tap to empty)"
+          }
+        }
+      }
+    },
+    "⚖️ المقاعد: فاضية (اضغط لوضع وزن)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚖️ المقاعد: فاضية (اضغط لوضع وزن)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚖️ Seats: empty (tap to add weight)"
+          }
+        }
+      }
+    },
+    "⚠️ تنبيه عاجل: %@ %@ داخل الحافلة بعد انتهاء الرحلة" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ تنبيه عاجل: %@ %@ داخل الحافلة بعد انتهاء الرحلة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ Urgent: %1$@ %2$@ on the bus after the trip ended"
+          }
+        }
+      }
+    },
+    "✅ %@ %@ المدرسة (%@ %@)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ %@ %@ المدرسة (%@ %@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ %2$@ %1$@ at school (%4$@ %3$@)"
+          }
+        }
+      }
+    },
+    "✅ %@ %@ باص العودة (%@ %@)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ %@ %@ باص العودة (%@ %@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ %2$@ %1$@ the return bus (%4$@ %3$@)"
+          }
+        }
+      }
+    },
+    "✅ تم الحل" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ تم الحل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ Resolved"
+          }
+        }
+      }
+    },
+    "✅ تم حل تنبيه «لم يدخل المدرسة»" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ تم حل تنبيه «لم يدخل المدرسة»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ “Didn't enter school” alert resolved"
+          }
+        }
+      }
+    },
+    "✅ تم حل تنبيه «لم يركب الباص»" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ تم حل تنبيه «لم يركب الباص»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ “Didn't board the bus” alert resolved"
+          }
+        }
+      }
+    },
+    "🌅 بدء يوم جديد" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🌅 بدء يوم جديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🌅 Start a new day"
+          }
+        }
+      }
+    },
+    "🏠 وصل البيت" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏠 وصل البيت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏠 Arrived home"
+          }
+        }
+      }
+    },
+    "🏫 دخل (بوابة المدرسة · داخل)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 دخل (بوابة المدرسة · داخل)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 Entered (school gate · in)"
+          }
+        }
+      }
+    },
+    "🏫 دخل المدرسة" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 دخل المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 Entered school"
+          }
+        }
+      }
+    },
+    "🏫 طلع (بوابة المدرسة · طالع)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 طلع (بوابة المدرسة · طالع)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 Left (school gate · out)"
+          }
+        }
+      }
+    },
+    "🏫 طلع من المدرسة" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 طلع من المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🏫 Left school"
+          }
+        }
+      }
+    },
+    "👥 طالبين مروا من باب الباص مع بعض" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "👥 طالبين مروا من باب الباص مع بعض"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "👥 Two students passed the bus door together"
+          }
+        }
+      }
+    },
+    "🚌 ركب" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 ركب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 Boarded"
+          }
+        }
+      }
+    },
+    "🚌 ركب (باب الباص · داخل)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 ركب (باب الباص · داخل)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 Boarded (bus door · in)"
+          }
+        }
+      }
+    },
+    "🚌 نزل" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 نزل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 Got off"
+          }
+        }
+      }
+    },
+    "🚌 نزل (باب الباص · طالع)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 نزل (باب الباص · طالع)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚌 Got off (bus door · out)"
+          }
+        }
+      }
+    },
+    "🚨 تصعيد: %@ %@ داخل الحافلة ولم يتحقق السائق" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚨 تصعيد: %@ %@ داخل الحافلة ولم يتحقق السائق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🚨 Escalation: %1$@ %2$@ on the bus and the driver hasn't checked"
+          }
+        }
+      }
+    },
+    "🛑 إنهاء الرحلة" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛑 إنهاء الرحلة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🛑 End the trip"
+          }
+        }
+      }
+    },
+    "5X XXX XXXX" : {
       "shouldTranslate" : false
     },
     "1001" : {
@@ -543,7 +914,7 @@
         }
       }
     },
-    "5X XXX XXXX" : {
+    "admin@school.edu.sa" : {
       "shouldTranslate" : false
     },
     "Firebase رد بـ %lld — تأكدي من الرابط وقواعد القراءة/الكتابة" : {
@@ -563,12 +934,6 @@
       }
     },
     "RYD-1024" : {
-      "shouldTranslate" : false
-    },
-    "admin@school.edu.sa" : {
-      "shouldTranslate" : false
-    },
-    "×%lld" : {
       "shouldTranslate" : false
     },
     "آخر التنبيهات" : {
@@ -3058,23 +3423,6 @@
         }
       }
     },
-    "حساس المقاعد: فاضي" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حساس المقاعد: فاضي"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seat sensor: empty"
-          }
-        }
-      }
-    },
     "حساس المقاعد: ٢٥ كجم" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3088,6 +3436,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seat sensor: 25 kg"
+          }
+        }
+      }
+    },
+    "حساس المقاعد: فاضي" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حساس المقاعد: فاضي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seat sensor: empty"
           }
         }
       }
@@ -3269,7 +3634,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A safe trip from door to door"
+            "value" : "A safe journey, from door to door"
           }
         }
       }
@@ -3388,6 +3753,22 @@
         }
       }
     },
+    "رُصد بعد نهاية الرحلة" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رُصد بعد نهاية الرحلة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected after the trip ended"
+          }
+        }
+      }
+    },
     "رقم الجوال" : {
       "localizations" : {
         "ar" : {
@@ -3499,22 +3880,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "School code: RYD-1024"
-          }
-        }
-      }
-    },
-    "رُصد بعد نهاية الرحلة" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رُصد بعد نهاية الرحلة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detected after the trip ended"
           }
         }
       }
@@ -4652,22 +5017,6 @@
         }
       }
     },
-    "مرور لا يناسب حالة الطالب — لم تتغير حالته" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مرور لا يناسب حالة الطالب — لم تتغير حالته"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pass doesn't match the student's status — status unchanged"
-          }
-        }
-      }
-    },
     "مرّت المهلة بدون مرور من باب الباص" : {
       "localizations" : {
         "ar" : {
@@ -4712,6 +5061,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The timeout passed and the driver didn't check the bus"
+          }
+        }
+      }
+    },
+    "مرور لا يناسب حالة الطالب — لم تتغير حالته" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مرور لا يناسب حالة الطالب — لم تتغير حالته"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pass doesn't match the student's status — status unchanged"
           }
         }
       }
@@ -5187,6 +5552,22 @@
         }
       }
     },
+    "يصل المدرسة بعد —" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يصل المدرسة بعد —"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives at school in —"
+          }
+        }
+      }
+    },
     "يصل المدرسة بعد %@ دقائق" : {
       "localizations" : {
         "ar" : {
@@ -5215,22 +5596,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrives at school in %@ min"
-          }
-        }
-      }
-    },
-    "يصل المدرسة بعد —" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يصل المدرسة بعد —"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrives at school in —"
           }
         }
       }
@@ -5269,370 +5634,19 @@
         }
       }
     },
-    "••••" : {
-      "shouldTranslate" : false
-    },
-    "••••••••" : {
-      "shouldTranslate" : false
-    },
-    "⏩ تجاوز المهلة الآن (تصعيد، نزل وما دخل…)" : {
+    "رويد" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⏩ تجاوز المهلة الآن (تصعيد، نزل وما دخل…)"
+            "value" : "رويد"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⏩ Skip the timeout now (escalation, missed entry…)"
-          }
-        }
-      }
-    },
-    "⚖️ المقاعد: فاضية (اضغط لوضع وزن)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚖️ المقاعد: فاضية (اضغط لوضع وزن)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚖️ Seats: empty (tap to add weight)"
-          }
-        }
-      }
-    },
-    "⚖️ المقاعد: ٢٥ كجم (اضغط لتفريغها)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚖️ المقاعد: ٢٥ كجم (اضغط لتفريغها)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚖️ Seats: 25 kg (tap to empty)"
-          }
-        }
-      }
-    },
-    "⚠️ تنبيه عاجل: %@ %@ داخل الحافلة بعد انتهاء الرحلة" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚠️ تنبيه عاجل: %@ %@ داخل الحافلة بعد انتهاء الرحلة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⚠️ Urgent: %1$@ %2$@ on the bus after the trip ended"
-          }
-        }
-      }
-    },
-    "✅ %@ %@ المدرسة (%@ %@)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ %@ %@ المدرسة (%@ %@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ %2$@ %1$@ at school (%4$@ %3$@)"
-          }
-        }
-      }
-    },
-    "✅ %@ %@ باص العودة (%@ %@)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ %@ %@ باص العودة (%@ %@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ %2$@ %1$@ the return bus (%4$@ %3$@)"
-          }
-        }
-      }
-    },
-    "✅ تم الحل" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ تم الحل"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ Resolved"
-          }
-        }
-      }
-    },
-    "✅ تم حل تنبيه «لم يدخل المدرسة»" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ تم حل تنبيه «لم يدخل المدرسة»"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ “Didn't enter school” alert resolved"
-          }
-        }
-      }
-    },
-    "✅ تم حل تنبيه «لم يركب الباص»" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ تم حل تنبيه «لم يركب الباص»"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "✅ “Didn't board the bus” alert resolved"
-          }
-        }
-      }
-    },
-    "🌅 بدء يوم جديد" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🌅 بدء يوم جديد"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🌅 Start a new day"
-          }
-        }
-      }
-    },
-    "🏠 وصل البيت" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏠 وصل البيت"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏠 Arrived home"
-          }
-        }
-      }
-    },
-    "🏫 دخل (بوابة المدرسة · داخل)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 دخل (بوابة المدرسة · داخل)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 Entered (school gate · in)"
-          }
-        }
-      }
-    },
-    "🏫 دخل المدرسة" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 دخل المدرسة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 Entered school"
-          }
-        }
-      }
-    },
-    "🏫 طلع (بوابة المدرسة · طالع)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 طلع (بوابة المدرسة · طالع)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 Left (school gate · out)"
-          }
-        }
-      }
-    },
-    "🏫 طلع من المدرسة" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 طلع من المدرسة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🏫 Left school"
-          }
-        }
-      }
-    },
-    "👥 طالبين مروا من باب الباص مع بعض" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "👥 طالبين مروا من باب الباص مع بعض"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "👥 Two students passed the bus door together"
-          }
-        }
-      }
-    },
-    "🚌 ركب" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 ركب"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 Boarded"
-          }
-        }
-      }
-    },
-    "🚌 ركب (باب الباص · داخل)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 ركب (باب الباص · داخل)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 Boarded (bus door · in)"
-          }
-        }
-      }
-    },
-    "🚌 نزل" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 نزل"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 Got off"
-          }
-        }
-      }
-    },
-    "🚌 نزل (باب الباص · طالع)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 نزل (باب الباص · طالع)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚌 Got off (bus door · out)"
-          }
-        }
-      }
-    },
-    "🚨 تصعيد: %@ %@ داخل الحافلة ولم يتحقق السائق" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚨 تصعيد: %@ %@ داخل الحافلة ولم يتحقق السائق"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🚨 Escalation: %1$@ %2$@ on the bus and the driver hasn't checked"
-          }
-        }
-      }
-    },
-    "🛑 إنهاء الرحلة" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🛑 إنهاء الرحلة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "🛑 End the trip"
+            "value" : "Ruwaid"
           }
         }
       }

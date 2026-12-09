@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "ar",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "اسم التطبيق تحت الأيقونة — يتبع لغة الجوال",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رويد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruwaid"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

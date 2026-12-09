@@ -98,4 +98,26 @@ final class LanguageTests: XCTestCase {
         XCTAssertTrue(time.contains { $0.isASCII && $0.isNumber }, "الوقت بأرقام إنجليزية: \(time)")
         XCTAssertFalse(time.contains("ص") || time.contains("م"), "بدون ص/م العربية")
     }
+
+    // MARK: - رأس شاشة الترحيب
+
+    func testWelcomeHeaderFollowsLanguage() {
+        use(.ar)
+        XCTAssertEqual(WelcomeHeaderText.appName, "رويد")
+        XCTAssertEqual(WelcomeHeaderText.subtitle, "رحلة آمنة من الباب إلى الباب")
+        use(.en)                                                                      // نفس الشاشة بالإنجليزي
+        XCTAssertEqual(WelcomeHeaderText.appName, "Ruwaid")
+        XCTAssertEqual(WelcomeHeaderText.subtitle, "A safe journey, from door to door")
+    }
+
+    // اسم التطبيق تحت الأيقونة (InfoPlist.xcstrings) — يتبع لغة الجوال
+    func testHomeScreenNameIsLocalizedInBothLanguages() throws {
+        for (language, expected) in [("ar", "رويد"), ("en", "Ruwaid")] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: "InfoPlist", withExtension: "strings", subdirectory: nil, localization: language),
+                                    "InfoPlist.strings لـ \(language)")
+            let strings = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+            XCTAssertEqual(strings["CFBundleDisplayName"], expected)
+        }
+    }
 }
+
