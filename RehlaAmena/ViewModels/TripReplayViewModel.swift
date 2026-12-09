@@ -155,3 +155,16 @@ final class TripReplayViewModel: ObservableObject {
         }
     }
 }
+
+#if DEBUG                                              // أدوات العرض بس — ما تنبني في نسخة المتجر (Release)
+// نسخة وحدة مشتركة: الإعادة تكمل في الخلفية لو تنقّلنا بين الشاشات (مثلًا لخريطة ولي الأمر)
+extension TripReplayViewModel {
+    static let shared = TripReplayViewModel()          // تعيش طول عمر التطبيق، وتوقف بس من زر الإيقاف أو آخر نقطة أو تسجيل الخروج
+
+    // يقرأ الملف أول مرة بس — لو رجعنا للشاشة والنقاط محمّلة، نعرض التقدم الحالي بدل ما نرجع لأول نقطة
+    func loadTripIfNeeded() {
+        guard points.isEmpty else { return }           // محمّلة من قبل (الرحلة شغالة أو موقوفة بنصها) = ما نلمسها
+        loadTrip()                                     // أول فتح للشاشة: نقرأ ملف المسار المختار
+    }
+}
+#endif

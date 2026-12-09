@@ -16,6 +16,9 @@ final class RootViewModel: ObservableObject {
 
     // تسجيل الخروج يرجع للترحيب
     func logOut() {
+        #if DEBUG                                      // أدوات العرض بس
+        TripReplayViewModel.shared.stop()              // نوقف إعادة الرحلة لو كانت شغالة في الخلفية
+        #endif
         loggedInRole = nil
         driverId = nil
     }

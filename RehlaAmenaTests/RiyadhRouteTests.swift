@@ -144,4 +144,24 @@ final class RiyadhRouteTests: XCTestCase {
         XCTAssertEqual(approaching, ["/events/busApproaching_student_02_stop_01_\(DayFormatter.today)_riyadh.json"],
                        "دانة بس (محطتها على مسار الرياض)، وسلمان محطته في بكين فما يطلع له")
     }
+
+    // MARK: - الإعادة في الخلفية (أدوات العرض)
+
+    func testSharedReplayIsOneInstanceForTheWholeApp() {
+        XCTAssertTrue(TripReplayViewModel.shared === TripReplayViewModel.shared, "نسخة وحدة: الشاشة ترجع لنفس الرحلة الشغالة")
+    }
+
+    // الرجوع للشاشة (onAppear) ما يرجّع التقدم لأول نقطة
+    func testReturningToReplayScreenKeepsProgress() async throws {
+        let viewModel = makeReplay(client: FakeFirebaseClient())
+        viewModel.loadTripIfNeeded()                                            // أول فتح للشاشة
+        XCTAssertEqual(viewModel.points.count, Self.riyadh.count)
+        viewModel.speedMultiplier = 20
+        viewModel.start()
+        for _ in 0..<100 where viewModel.isRunning { try await Task.sleep(for: .milliseconds(20)) }   // ننتظر نهاية الإعادة
+        let reached = viewModel.currentIndex
+        XCTAssertGreaterThan(reached, 0)
+        viewModel.loadTripIfNeeded()                                            // رجعنا للشاشة
+        XCTAssertEqual(viewModel.currentIndex, reached, "يعرض التقدم الحالي، ما يرجع للبداية")
+    }
 }

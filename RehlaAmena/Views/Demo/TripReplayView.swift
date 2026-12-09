@@ -1,3 +1,4 @@
+#if DEBUG   // أداة عرض فقط — ما تنبني في نسخة المتجر (Release)، ومدخلها في الإعدادات داخل DEBUG أصلًا
 // =====================================================================
 // TripReplayView — "إعادة رحلة حقيقية": الشاشة فقط
 // المنطق في TripReplayViewModel، وقراءة الملف في TripFileLoader
@@ -7,7 +8,7 @@
 import SwiftUI
 
 struct TripReplayView: View {
-    @StateObject private var viewModel = TripReplayViewModel()
+    @ObservedObject private var viewModel = TripReplayViewModel.shared   // النسخة المشتركة: الرحلة تكمل لو طلعنا من الشاشة
 
     var body: some View {
         VStack(spacing: 18) {
@@ -34,8 +35,7 @@ struct TripReplayView: View {
                 .disabled(!viewModel.canStart)               // ما يشتغل لو الملف ما انقرى
         }
         .padding()
-        .onAppear { viewModel.loadTrip() }                   // نقرأ الملف أول ما تنفتح
-        .onDisappear { viewModel.stop() }                    // نوقف لو طلعنا
+        .onAppear { viewModel.loadTripIfNeeded() }           // أول مرة نقرأ الملف؛ بعدها نعرض التقدم الحالي وزر "إيقاف" لو شغالة
     }
 
     // اختيار المسار: رحلة GeoLife (بكين) أو مسار الرياض — ما يتغيّر والرحلة شغالة
@@ -64,3 +64,4 @@ struct TripReplayView: View {
 #Preview {
     TripReplayView()
 }
+#endif
