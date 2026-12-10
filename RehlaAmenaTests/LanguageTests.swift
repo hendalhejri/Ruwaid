@@ -165,5 +165,21 @@ final class LanguageTests: XCTestCase {
         root.logInAsDriver(driverId: "driver_1")
         XCTAssertEqual(root.selectedTab, 0, "دخول جديد يبدأ من التبويب الأول")
     }
+
+    // MARK: - بلاغ الغياب عند السائق: غائب / غائبة
+
+    func testDriverAbsenceMessageIsGendered() {
+        func alert(_ name: String, female: Bool, daysFromToday: Int) -> DriverAlert {
+            DriverAlert(id: "a", kind: .absence, studentName: name, occurredAt: .now,
+                        absenceDate: DayFormatter.string(daysFromToday: daysFromToday), isFemale: female)
+        }
+        use(.ar)
+        XCTAssertEqual(alert("سلمان", female: false, daysFromToday: 0).message, "سلمان غائب اليوم")
+        XCTAssertEqual(alert("دانة", female: true, daysFromToday: 0).message, "دانة غائبة اليوم", "البنت: غائبة")
+        XCTAssertEqual(alert("دانة", female: true, daysFromToday: 1).message, "دانة غائبة غداً")
+        use(.en)
+        XCTAssertEqual(alert("Dana", female: true, daysFromToday: 0).message, "Dana is absent today")
+        XCTAssertEqual(alert("Salman", female: false, daysFromToday: 1).message, "Salman is absent tomorrow")
+    }
 }
 

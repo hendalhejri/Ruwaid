@@ -18,13 +18,14 @@ extension DriverAlert {
         }
     }
 
-    // "سلمان غائب اليوم" أو "غائب غداً" أو "غائب يوم 2026-12-01" — نفس النص العربي القديم حرفيًا،
-    // بس كل حالة جملة كاملة عشان الإنجليزي يطلع صح ("absent today" مو "absent Today")
+    // "سلمان غائب اليوم" / "دانة غائبة اليوم" أو "غداً" أو "يوم 2026-12-01" — التصريف من GenderedWords (مثل ركب/ركبت)
+    // وكل حالة جملة كاملة عشان الإنجليزي يطلع صح ("absent today" مو "absent Today")
     private var absenceMessage: String {
-        guard let absenceDate else { return L10n.tr("\(studentName) غائب ") }                      // بدون تاريخ (نفس القديم)
-        if absenceDate == DayFormatter.today { return L10n.tr("\(studentName) غائب اليوم") }        // اليوم
-        if absenceDate == DayFormatter.string(daysFromToday: 1) { return L10n.tr("\(studentName) غائب غداً") }   // بكرة
-        return L10n.tr("\(studentName) غائب يوم \(absenceDate)")                                    // يوم محدد
+        let absent = GenderedWords(isFemale: isFemale).absent                                        // غائب / غائبة حسب جنس الطالب
+        guard let absenceDate else { return L10n.tr("\(studentName) \(absent) ") }                  // بدون تاريخ (نفس القديم)
+        if absenceDate == DayFormatter.today { return L10n.tr("\(studentName) \(absent) اليوم") }    // اليوم
+        if absenceDate == DayFormatter.string(daysFromToday: 1) { return L10n.tr("\(studentName) \(absent) غداً") }   // بكرة
+        return L10n.tr("\(studentName) \(absent) يوم \(absenceDate)")                                // يوم محدد
     }
 
     var detail: String {

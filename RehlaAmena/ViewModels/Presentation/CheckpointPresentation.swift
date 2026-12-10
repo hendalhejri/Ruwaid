@@ -17,6 +17,7 @@ struct GenderedWords {
     var absentToday: String { isFemale ? L10n.tr("غائبة اليوم") : L10n.tr("غائب اليوم") }   // مترجم حسب لغة التطبيق
     var notBoarded: String { isFemale ? L10n.tr("لم تركب بعد") : L10n.tr("لم يركب بعد") }   // مترجم حسب لغة التطبيق
     var late: String { isFemale ? L10n.tr("متأخرة") : L10n.tr("متأخر") }                 // للوصول بعد تنبيه المهلة
+    var absent: String { isFemale ? L10n.tr("غائبة") : L10n.tr("غائب") }                 // بلاغ الغياب عند السائق: غائب / غائبة
 }
 
 extension LocationTransition {

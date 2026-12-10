@@ -269,7 +269,7 @@ final class DriverEventFilteringTests: XCTestCase {
         XCTAssertEqual(session.students.first { $0.id == "student_02" }?.isAbsentToday, true)
         XCTAssertEqual(session.absentTodayCount, 1)
         XCTAssertEqual(session.presentTodayCount, 2)
-        XCTAssertEqual(notifier.sent.first?.body, "دانة العبدالله غائب اليوم")
+        XCTAssertEqual(notifier.sent.first?.body, "دانة العبدالله غائبة اليوم", "دانة بنت: غائبة (مثل ركبت)")
         XCTAssertFalse(notifier.sent.first?.isUrgent ?? true, "الغياب مو عاجل")
     }
 }
